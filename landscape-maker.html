@@ -270,8 +270,9 @@
   </div>
 
   <details open id="dPrint"><summary>Print size</summary>
-    <div class="row"><label>Map width (mm)</label><input type="number" id="printW" value="180" min="40" max="300"></div>
-    <div class="row"><label>Map depth (mm)</label><input type="number" id="printD" value="180" min="40" max="300"></div>
+    <div class="row"><label>Finished width (mm)</label><input type="number" id="printW" value="180" min="40" max="300"></div>
+    <div class="row"><label>Finished depth (mm)<small>Includes the label strip</small></label><input type="number" id="printD" value="180" min="40" max="300"></div>
+    <div class="hint" id="footprintInfo"></div>
     <div class="row"><label>Bed size (mm)<small>used to center the model</small></label><input type="number" id="bed" value="270" min="100" max="600"></div>
     <div class="row"><label>Mesh resolution (mm)<small>smaller = finer, bigger file</small></label><input type="number" id="pitch" value="0.5" min="0.3" max="2" step="0.1"></div>
     <label class="check"><input type="checkbox" id="fillBed" checked> Trails fill the bed: print size grows to the bed and follows the trail's shape</label>
@@ -411,7 +412,7 @@
   <details open id="dLabel"><summary>Label strip</summary>
     <div class="row full"><label>Name<input type="text" id="line1" value="GRAZ"></label></div>
     <div class="row full"><label>Second line <small>auto-filled with coordinates until you edit it</small><input type="text" id="line2" value=""></label></div>
-    <div class="row"><label>Strip depth (mm)<small>0 = no label</small></label><input type="number" id="strip" value="18" min="0" max="40" step="1"></div>
+    <div class="row"><label>Strip depth (mm)<small>Included in finished depth; 0 = no label</small></label><input type="number" id="strip" value="18" min="0" max="40" step="1"></div>
     <div class="row"><label>Text height (mm)</label><input type="number" id="textH" value="0.6" min="0.2" max="3" step="0.2"></div>
     <div class="row"><label>Text size</label><div class="rng"><input type="range" id="textScale" min="0.5" max="1.4" step="0.05" value="1"><output></output></div></div>
     <div class="row"><label>Font color</label><select id="labelFil"></select></div>
@@ -502,7 +503,7 @@ window.FS = (() => {
     'Center (lat, lon) — paste from Google Maps, or click the map': 'Mittelpunkt (Breite, Länge) – aus Google Maps einfügen oder in die Karte klicken',
     'Center (lat, lon) — or click the map': 'Mittelpunkt (Breite, Länge) – oder in die Karte klicken',
     'Area width': 'Gebietsbreite', 'Area width (m)': 'Gebietsbreite (m)', 'km of real terrain across the print': 'km echtes Gelände über die Druckbreite', 'real distance across the print': 'echte Strecke über die Druckbreite',
-    'Load terrain': 'Gelände laden', 'Load area': 'Gebiet laden', 'Print size': 'Druckgröße', 'Map width (mm)': 'Kartenbreite (mm)', 'Map depth (mm)': 'Kartentiefe (mm)',
+    'Load terrain': 'Gelände laden', 'Load area': 'Gebiet laden', 'Print size': 'Druckgröße', 'Map width (mm)': 'Kartenbreite (mm)', 'Map depth (mm)': 'Kartentiefe (mm)', 'Finished width (mm)': 'Gesamtbreite (mm)', 'Finished depth (mm)': 'Gesamttiefe (mm)', 'Includes the label strip': 'Inklusive Beschriftungsleiste', 'Included in finished depth; 0 = no label': 'In Gesamttiefe enthalten; 0 = keine Beschriftung',
     'Bed size (mm)': 'Druckbett (mm)', 'used to center the model': 'zum Zentrieren des Modells', 'Mesh resolution (mm)': 'Netzauflösung (mm)', 'smaller = finer, bigger file': 'kleiner = feiner, größere Datei',
     'ground detail: roads, trees, roofs. Smaller = finer, bigger file': 'Detail am Boden: Straßen, Bäume, Dächer. Kleiner = feiner, größere Datei',
     'Relief': 'Relief', 'Vertical exaggeration': 'Überhöhung', 'Base thickness (mm)': 'Sockeldicke (mm)', 'Min. terrain above base (mm)': 'Min. Gelände über Sockel (mm)', 'Smoothing': 'Glättung',
@@ -2868,13 +2869,22 @@ function parseCoords(str) {
 }
 const dm = (v, pos, neg) => { const a = Math.abs(v), d = Math.floor(a), m = Math.round((a - d) * 60); return `${m === 60 ? d + 1 : d}°${String(m === 60 ? 0 : m).padStart(2, '0')}'${v >= 0 ? pos : neg}`; };
 
+// UI depth is the finished footprint; internal printD remains terrain-only.
+// Keep at least 20 mm of terrain and reserve the strip inside the requested depth.
+function splitPrintDepth(total,strip) {
+  total=Math.max(40,Number(total)||40);
+  strip=Number(strip)||0;
+  strip=strip>0?Math.min(Math.max(6,strip),40,total-20):0;
+  return {total,terrain:total-strip,strip};
+}
+
 function params() {
   const p = {}; for (const k of NUM) p[k] = parseFloat($(k).value) || 0;
   for (const k of BOOL) p[k] = $(k).checked;
   const c = parseCoords($('coords').value) || [47.115, 15.45]; p.lat = c[0]; p.lon = c[1];
   p.trailMode = $('trailMode').value; p.zTarget = +$('zTarget').value; p.zLock = $('zLock').checked;
   p.pitch = Math.max(0.3, p.pitch); p.layer = Math.max(0.05, p.layer); p.areaKm = Math.max(0.5, 2 * p.radiusKm);
-  if (p.strip > 0 && p.strip < 6) p.strip = 6;
+  const depth=splitPrintDepth(p.printD,p.strip); p.totalD=depth.total; p.printD=depth.terrain; p.strip=depth.strip;
   return p;
 }
 function updateLine2() { if (!line2Auto) return; const p = params(); $('line2').value = `${dm(p.lat, 'N', 'S')}   ${dm(p.lon, 'E', 'W')}`; }
@@ -3222,23 +3232,23 @@ function growToFit(pts, exact = false) {
   for (const [la, lo] of pts) { dx = Math.max(dx, Math.abs(lo - p.lon) * kl); dy = Math.max(dy, Math.abs(la - p.lat) * KM_LAT); }
   let W = p.printW, D = p.printD, sized = false;
   if ($('fillBed').checked && dx + dy > 0) {
-    const maxW = Math.min(300, p.bed - 10), maxD = Math.min(300, p.bed - 10 - (p.strip || 0)), a = Math.max(dx, 0.05) / Math.max(dy, 0.05);
+    const maxW = Math.min(300, p.bed - 10), maxD = (Math.min(300, p.bed - 10) - p.strip), a = Math.max(dx, 0.05) / Math.max(dy, 0.05);
     if (a >= maxW / maxD) { W = maxW; D = Math.max(60, Math.min(maxD, Math.round(maxW / a))); } else { D = maxD; W = Math.max(60, Math.min(maxW, Math.round(maxD * a))); }
     W = Math.round(W); D = Math.round(D); sized = W !== p.printW || D !== p.printD;
   }
   const need = Math.min(200, Math.max(2 * dx, 2 * dy * W / D) * 1.06), cur = p.areaKm;
   const km = exact ? Math.max(1, Math.ceil(need * 10) / 10) : Math.max(cur, Math.ceil(need * 10) / 10);
   if (!sized && Math.abs(km - p.areaKm) < 1e-6) return 0;
-  if (sized) { $('printW').value = W; $('printD').value = D; }
+  if (sized) { $('printW').value = W; $('printD').value = D + p.strip; }
   $('radiusKm').value = (km / 2).toFixed(2); save(); onLocationChange();
   return km;
 }
 $('fillBedBtn').addEventListener('click', () => {
   const on = FEAT.trails.filter(t => t.on).flatMap(t => t.segs.flat());
   if (on.length) { const c = $('fillBed').checked; $('fillBed').checked = true; growToFit(on, true); $('fillBed').checked = c; }
-  else { const p = params(), maxW = Math.min(300, p.bed - 10), maxD = Math.min(300, p.bed - 10 - (p.strip || 0)), r = p.printD / p.printW;
+  else { const p = params(), maxW = Math.min(300, p.bed - 10), maxD = (Math.min(300, p.bed - 10) - p.strip), r = p.printD / p.printW;
     const W = Math.round(Math.min(maxW, maxD / r)), D = Math.round(W * r);
-    $('radiusKm').value = (p.areaKm * W / p.printW / 2).toFixed(2); $('printW').value = W; $('printD').value = D; save(); onLocationChange(); }
+    $('radiusKm').value = (p.areaKm * W / p.printW / 2).toFixed(2); $('printW').value = W; $('printD').value = D + p.strip; save(); onLocationChange(); }
   setStatus(`Print size ${$('printW').value} × ${$('printD').value} mm · radius ${$('radiusKm').value} km.`);
 });
 // --- track file import ---
@@ -4574,7 +4584,7 @@ let loadSeq = 0;
 async function loadArea() {
   const seq = ++loadSeq; const p = params();
   if (!parseCoords($('coords').value)) { setStatus('Could not read the coordinates — use e.g. "47.115, 15.45".', true); return; }
-  updateMap(true); busy(true, 'Loading terrain…'); $('fetchBtn').disabled = true;
+  updateFootprintInfo(); updateMap(true); busy(true, 'Loading terrain…'); $('fetchBtn').disabled = true;
   try {
     const waterP = loadWater(p).catch(err => { console.warn(err); return null; });
     const dem = await loadDEM(p);
@@ -4597,15 +4607,20 @@ async function loadArea() {
   finally { if (seq === loadSeq) { busy(false); $('fetchBtn').disabled = false; } }
 }
 let locTimer;
-function onLocationChange() { if ($('coords').value.trim() && !parseCoords($('coords').value)) { $('addr').value = $('coords').value; $('coords').value = ''; addrSearch(); return; } updateLine2(); updateMap(true); save(); clearTimeout(locTimer); locTimer = setTimeout(loadArea, 700); }
+function updateFootprintInfo() {
+  const p=params(); $('footprintInfo').textContent=`Terrain: ${p.printW.toFixed(1)} × ${p.printD.toFixed(1)} mm · Label: ${p.strip.toFixed(1)} mm`;
+}
+function onLocationChange() { updateFootprintInfo(); if ($('coords').value.trim() && !parseCoords($('coords').value)) { $('addr').value = $('coords').value; $('coords').value = ''; addrSearch(); return; } updateLine2(); updateMap(true); save(); clearTimeout(locTimer); locTimer = setTimeout(loadArea, 700); }
 $('fetchBtn').addEventListener('click', () => { const q = $('addr').value.trim(); if (q && q !== lastQuery) addrSearch(); else loadArea(); });
-for (const id of ['coords', 'radiusKm', 'printW', 'printD']) $(id).addEventListener('change', onLocationChange);
+for (const id of ['coords', 'radiusKm', 'printW', 'printD', 'strip']) $(id).addEventListener('change', onLocationChange);
+for (const id of ['printW','printD','strip']) $(id).addEventListener('input',updateFootprintInfo);
+updateFootprintInfo();
 let pvTimer;
 function schedule() { save(); clearTimeout(pvTimer); pvTimer = setTimeout(() => rebuildPreview().catch(e => { console.error(e); setStatus(e.message, true); }), 150); }
 $('zTarget').addEventListener('input',()=>{ $('zLock').checked=true; schedule(); });
 $('zLock').addEventListener('change',schedule);
 $('vex').addEventListener('input',()=>{ $('zLock').checked=false; schedule(); });
-for (const id of ['bed','pitch','base','floor','smooth','interval','firstContour','sheetLayers','layer','riverW','streamW','carve','recess','minLake','trailW','trailH','trailDepth','poiSize','poiH','strip','textH','textScale','line1','line2', ...BOOL.filter(k => !['bOn', 'bPrint', 'shadows'].includes(k)), 'trailMode']) $(id).addEventListener('input', schedule);
+for (const id of ['bed','pitch','base','floor','smooth','interval','firstContour','sheetLayers','layer','riverW','streamW','carve','recess','minLake','trailW','trailH','trailDepth','poiSize','poiH','textH','textScale','line1','line2', ...BOOL.filter(k => !['bOn', 'bPrint', 'shadows'].includes(k)), 'trailMode']) $(id).addEventListener('input', schedule);
 for (const id of ['poiShape', 'wptPoi', 'poiNames', 'osmMax']) $(id).addEventListener('change', save);
 
 // ---------- export ----------
