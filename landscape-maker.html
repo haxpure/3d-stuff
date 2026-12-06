@@ -186,7 +186,7 @@
   .xsw .knob::after { content:''; position:absolute; top:2px; left:2px; width:14px; height:14px; border-radius:50%; background:#8b919c; transition:left .15s, background .15s; }
   .xsw input:checked + .knob { background:#5c4a0c; } .xsw input:checked + .knob::after { left:18px; background:var(--acc); }
   #simple { border-top:1px solid var(--line); padding:8px 0; }
-  .sfil { display:grid; grid-template-columns:18px 34px 1fr 40px; gap:8px; align-items:center; margin:5px 0; }
+  .sfil { display:grid; grid-template-columns:18px 34px minmax(0,1fr) 32px auto; gap:8px; align-items:center; margin:5px 0; }
   .sfil.off input[type=color], .sfil.off input[type=text] { opacity:.35; }
   .sfil input[type=checkbox] { margin:0; width:16px; height:16px; }
   .sfil input[type=color] { width:34px; height:28px; border:1px solid var(--line); border-radius:6px; background:none; padding:0; }
@@ -232,6 +232,7 @@
     <h3>Your filaments</h3>
     <div class="hint">The colors loaded in your printer. The suggestions below are made from them.</div>
     <div id="sFils"></div>
+    <button type="button" id="sFilAdd" class="sec">+ Add filament</button>
     <label class="check"><input type="checkbox" id="sFS"> I have the Full Spectrum pack (CMY + White/Gray/Black)</label>
     <div class="row hide" id="sEdRow"><label>Pack</label><select id="sEd"><option value="white">White Edition</option><option value="gray">Gray Edition</option><option value="black">CMY + Black</option></select></div>
     <label class="check"><input type="checkbox" id="sNoMix"> Only my filaments (no mix colors to set up in the slicer)</label>
@@ -289,14 +290,14 @@
     <div class="addr" style="margin:2px 0 4px"><input type="text" id="presetName" placeholder="Name for your own preset"><button type="button" id="presetSave" class="sec">Save</button></div>
     <div id="myList" class="list"></div>
     <div class="row"><label>Mode</label><select id="colMode">
-      <option value="four">4 colors (fixed)</option>
+      <option value="four">Custom colors (no mixes)</option>
       <option value="multi">More colors (slicer mixes)</option>
       <option value="fs">Full Spectrum pack (CMY + W/G)</option>
     </select></div>
     <div class="row" id="rowEd"><label>Filament pack<small>T1 Cyan · T2 Magenta · T3 Yellow · T4 White / Gray / Black</small></label><select id="fsEd"><option value="white">Full Spectrum White Edition</option><option value="gray">Full Spectrum Gray Edition</option><option value="black">CMY + Black</option></select></div>
     <div class="row"><label>Coloring</label><select id="colStyle"></select></div>
     <label class="check" id="rowRealContours"><input type="checkbox" id="realContours"> Draw contour lines on top</label>
-    <h3 id="filTitle">Your 4 filaments</h3>
+    <h3 id="filTitle">Your filaments</h3>
     <div class="hint" id="filHint"></div>
     <div id="filList" class="list"></div>
     <div class="mini" id="filTools"><button type="button" id="filAdd">+ Add filament</button><button type="button" id="filSort">Sort by tool</button></div>
@@ -504,7 +505,7 @@ window.FS = (() => {
     'Click the map to set the center of the print.': 'In die Karte klicken, um die Mitte des Drucks zu setzen.',
     'Click along your route. Double-click or "Finish trail" when done.': 'Entlang deiner Route klicken. Doppelklick oder „Weg fertig" zum Abschließen.',
     'Click the map to drop a POI marker (shape from the POI section).': 'In die Karte klicken, um einen POI zu setzen (Form aus dem POI-Bereich).',
-    'Colors & filaments': 'Farben & Filamente', 'Preset': 'Vorlage', 'replaces the list below': 'ersetzt die Liste unten', 'Choose…': 'Auswählen…', '4 colors (fixed)': '4 Farben (fix)',
+    'Colors & filaments': 'Farben & Filamente', 'Preset': 'Vorlage', 'replaces the list below': 'ersetzt die Liste unten', 'Choose…': 'Auswählen…', '4 colors (fixed)': '4 Farben (fix)', 'Custom colors (no mixes)': 'Eigene Farben (ohne Mischungen)', 'Add or remove filaments (2–12). Assign each to its own tool.': 'Filamente hinzufügen oder entfernen (2–12). Weise jedem ein eigenes Tool zu.', 'New color': 'Neue Farbe', 'This preset needs 2–12 colors in custom mode.': 'Diese Vorlage benötigt 2–12 Farben im eigenen Modus.',
     'Classic: black · gray · yellow · cyan (contours)': 'Klassisch: Schwarz · Grau · Gelb · Cyan (Höhenlinien)', 'Alpine: dark green · olive · light gray · blue': 'Alpin: Dunkelgrün · Oliv · Hellgrau · Blau',
     'Forest & gold: green · stone · gold · blue': 'Wald & Gold: Grün · Stein · Gold · Blau', 'High alpine: charcoal · rock · snow · red trail': 'Hochalpin: Anthrazit · Fels · Schnee · roter Weg',
     'More colors (slicer mixes)': 'Mehr Farben (Slicer mischt)', 'Alpine gradient: 8 terrain colors': 'Alpiner Verlauf: 8 Geländefarben', 'Satellite: 9 colors': 'Satellit: 9 Farben',
@@ -653,7 +654,7 @@ window.FS = (() => {
     [/No building found at the center point — click one in the 3D view to highlight it\./, 'Kein Gebäude beim Mittelpunkt – klicke eines in der 3D-Ansicht an, um es zu markieren.'],
     [/No building found at (.+?) — click one in the 3D view to highlight it\./, 'Kein Gebäude bei $1 gefunden – klicke eines in der 3D-Ansicht an, um es zu markieren.'],
     [/^Elevation (.+?) m · scale 1:/, 'Höhe $1 m · Maßstab 1:'], [/^Scale 1:/, 'Maßstab 1:'], [/ · elevation (-?\d)/, ' · Höhe $1'],
-    [/^4 colors · /, '4 Farben · '], [/^Full Spectrum · /, 'Full Spectrum · '], [/^more colors · /, 'mehr Farben · '], [/elevation bands/, 'Höhenstufen'], [/elevation gradient/, 'Höhenverlauf'], [/contour lines/, 'Höhenlinien'],
+    [/^(\d+) colors · /, '$1 Farben · '], [/^Full Spectrum · /, 'Full Spectrum · '], [/^more colors · /, 'mehr Farben · '], [/elevation bands/, 'Höhenstufen'], [/elevation gradient/, 'Höhenverlauf'], [/contour lines/, 'Höhenlinien'],
     [/satellite \(imagery loading…\)/, 'Satellit (Bild lädt…)'], [/satellite colors/, 'Satellitenfarben'], [/ · (\d+) mix colors/, ' · $1 Mischfarben'], [/(\d+) filaments on (\d+) tools/, '$1 Filamente auf $2 Tools'],
     [/^(\d+) contours · /, '$1 Höhenlinien · '], [/water on \((\d+) lakes\)/, 'Wasser an ($1 Seen)'], [/water unavailable/, 'Wasser nicht verfügbar'], [/ · (\d+) trails · /, ' · $1 Wege · '],
     [/\((\d+) too close to the edge\)/, '($1 zu nah am Rand)'],
@@ -2860,7 +2861,8 @@ function trailRows() { const inl = $('trailMode').value === 'inlay'; $('rowTrail
 $('trailMode').addEventListener('change', trailRows); trailRows();
 
 // ---------- colors & filaments ----------
-// Two palettes: "custom" (contour lines / elevation bands) = exactly 4 filaments; "real" (satellite) = open-ended list.
+// Custom palette: 2–12 actual filaments, four by default. The other palettes can include mixes.
+const CUSTOM_MAX = 12;
 const PRESETS = {
   classic: { mode: 'contour', fils: [['Black', '#17181b', 4], ['Gray', '#a3a6aa', 2], ['Yellow', '#f6c21c', 1], ['Cyan', '#5fc3d6', 3]],
     asg: { base: 0, core: 0, terrain: 1, text: 2, water: 3, trail: 2, poi: 2, rock: -1 }, bands: [[1, 1]] },
@@ -2888,8 +2890,9 @@ function palFrom(P, hmin = 300, hmax = 2000) {
 }
 let COL = null;
 try { COL = JSON.parse(localStorage.getItem('landscapeMakerColors3') || 'null'); } catch (e) {}
-if (!COL || !COL.custom || !COL.real || COL.custom.fils.length !== 4 || !['four', 'multi', 'fs'].includes(COL.mode))
+if (!COL || !COL.custom || !COL.real || !Array.isArray(COL.custom.fils) || COL.custom.fils.length < 2 || !['four', 'multi', 'fs'].includes(COL.mode))
   COL = { mode: 'multi', style4: 'bands', styleN: 'real', custom: presetPal('alpine4', 350, 1450), real: presetPal('satellite', 350, 1450), skin: 0.6, imgSrc: 'esri', autoLevels: false, sat: 1.3, cleanup: 2, realContours: false, kN: 6, blendM: 80, gSteps: 3 };
+COL.custom.next = Math.max(COL.custom.next || 1, ...COL.custom.fils.map(f => f.id + 1));
 COL.blendM ??= 80; COL.gSteps ??= 3; COL.maxCols ??= 12; COL.shade ??= 100; COL.blur ??= 1; if (!COL.detailV) { COL.blur = Math.min(COL.blur, 1); COL.cleanup = Math.min(COL.cleanup ?? 1, 1); COL.detailV = 1; }   // finer defaults since v2
 if (COL.detailV < 2) { COL.autoLevels = false; COL.detailV = 2; }   // auto-levels brightened prints well past the photo: off by default
 COL.fsEd ??= 'white'; if (!COL.fs) COL.fs = presetPal('grad8', 350, 1450);
@@ -2943,13 +2946,14 @@ function renderColors() {
   const real = COL.mode !== 'four', fsm = COL.mode === 'fs', sat = imode() === 'real', pal = PAL();
   renderPresets(); renderLabelColor(); if (typeof renderCpoiColor === 'function') renderCpoiColor();
   if (fsm) fsReset();
-  $('filTitle').textContent = fsm ? 'Your colors (Full Spectrum)' : real ? 'Your colors' : 'Your 4 filaments';
+  $('filTitle').textContent = fsm ? 'Your colors (Full Spectrum)' : real ? 'Your colors' : 'Your filaments';
   $('filHint').textContent = fsm
     ? 'Pick any colors. Each one is moved to the nearest mix the pack can make (shown on the right, approximate). Set up those mixes in Snapmaker Orca → Color Mixing. Pure white (Gray Edition) and black cannot be mixed.'
     : real
     ? (sat ? 'Satellite colors are matched to the colors ticked "R". ' : '') + 'Each color becomes its own filament slot (placeholder) in the 3MF. Set up the mixes in the slicer.'
-    : 'Exactly 4. Name them after your spools and set the tool each one is loaded in.';
-  $('filTools').classList.toggle('hide', !real);
+    : 'Add or remove filaments (2–12). Assign each to its own tool.';
+  $('filTools').classList.remove('hide');
+  $('filAdd').disabled = !real && pal.fils.length >= CUSTOM_MAX;
   const fl = $('filList'); fl.innerHTML = '';
   for (const f of pal.fils) {
     const col = mk('input', { type: 'color', value: f.color, title: 'Preview color' });
@@ -2962,9 +2966,9 @@ function renderColors() {
     let row;
     if (fsm) { const fi = fsInfo(f); row = mk('div', { className: 'item' }, col, nm, mk('span', { className: 'mix', title: 'Nearest mix of the pack' }, mk('i', { style: `background:${fi.color}` }), `${fi.recipe} · T${fi.tool}`)); }
     else row = mk('div', { className: 'item' }, col, nm, tool);
-    if (real) {
-      const del = mk('button', { type: 'button', className: 'ib x', textContent: '×', title: 'Remove color' });
-      del.addEventListener('click', () => { if (pal.fils.length < 2) return; pal.fils = pal.fils.filter(x => x !== f); colorsChanged(true); });
+    {
+      const del = mk('button', { type: 'button', className: 'ib x', textContent: '×', title: 'Remove color', disabled: pal.fils.length <= 2 });
+      del.addEventListener('click', () => { if (pal.fils.length <= 2) return; pal.fils = pal.fils.filter(x => x !== f); if (COL.labelFil === f.id) COL.labelFil = 'auto'; if (COL.cpoiFil === f.id) COL.cpoiFil = 'auto'; colorsChanged(true); });
       if (sat) { const rcb = mk('input', { type: 'checkbox', checked: f.real }); rcb.addEventListener('change', () => { f.real = rcb.checked; colorsChanged(false); });
       row.append(mk('label', { className: 'r', title: 'Use for the satellite surface' }, rcb, 'R')); }
       row.append(del);
@@ -3002,7 +3006,8 @@ function renderColors() {
   $('rowRealContours').classList.toggle('hide', im === 'contour');
   $('pBands').classList.toggle('hide', im !== 'bands');
   $('pReal').classList.toggle('hide', !sat);
-  $('filTools').classList.toggle('hide', !real);
+  $('filTools').classList.remove('hide');
+  $('filAdd').disabled = !real && pal.fils.length >= CUSTOM_MAX;
   $('rowTerrainCore').classList.toggle('hide', im === 'contour');
   $('pSkin').classList.toggle('hide', !(sat || (im === 'bands' && +C.asg.rock >= 0)));
 }
@@ -3013,7 +3018,13 @@ $('slopeDeg').addEventListener('input', () => { PAL().slopeDeg = +$('slopeDeg').
 for (const id of ['skin', 'sat', 'shade', 'blur', 'cleanup', 'kN', 'blendM', 'gSteps', 'maxCols']) $(id).addEventListener('input', () => { COL[id] = +$(id).value; colorsChanged(false); });
 for (const id of ['autoLevels', 'realContours']) $(id).addEventListener('change', () => { COL[id] = $(id).checked; colorsChanged(false); });
 $('imgSrc').addEventListener('change', () => { COL.imgSrc = $('imgSrc').value; colorsChanged(false); ensureImagery().catch(() => {}); });
-$('filAdd').addEventListener('click', () => { const R = PAL(), t = Math.min(32, Math.max(0, ...R.fils.map(f => f.tool)) + 1); R.fils.push({ id: R.next++, name: 'New color', color: '#888888', tool: t, real: true }); colorsChanged(true); });
+$('filAdd').addEventListener('click', () => {
+  const R = PAL(), custom = COL.mode === 'four'; if (custom && R.fils.length >= CUSTOM_MAX) return;
+  const t = custom ? Array.from({length: 16}, (_, i) => i + 1).find(n => !R.fils.some(f => f.tool === n)) : Math.min(32, Math.max(0, ...R.fils.map(f => f.tool)) + 1);
+  if (!t) return;
+  R.next = Math.max(R.next || 1, ...R.fils.map(f => f.id + 1));
+  R.fils.push({ id: R.next++, name: 'New color', color: '#888888', tool: t, real: true }); colorsChanged(true);
+});
 $('filSort').addEventListener('click', () => { PAL().fils.sort((a, b) => a.tool - b.tool); colorsChanged(true); });
 const PRESET_LIST = [['4 colors', [['classic', 'Classic: black · gray · yellow · cyan (contours)'], ['alpine4', 'Alpine: dark green · olive · light gray · blue'], ['gold4', 'Forest & gold: green · stone · gold · blue'], ['snow4', 'High alpine: charcoal · rock · snow · red trail']]],
   ['More colors', [['grad8', 'Alpine gradient: 8 terrain colors'], ['satellite', 'Satellite: 9 colors']]]];
@@ -3024,7 +3035,7 @@ function renderPresets() {
   const sel = $('preset'), four = COL.mode === 'four', my = loadMy(); sel.innerHTML = '';
   sel.add(new Option('Choose…', ''));
   const group = (label, items) => { const og = document.createElement('optgroup'); og.label = label;
-    for (const [v, l] of items) { const P = presetObj(v), o = new Option(l, v); if (four && P.fils.length !== 4) o.disabled = true; og.appendChild(o); } sel.appendChild(og); };
+    for (const [v, l] of items) { const P = presetObj(v), o = new Option(l, v); if (four && (P.fils.length < 2 || P.fils.length > CUSTOM_MAX)) o.disabled = true; og.appendChild(o); } sel.appendChild(og); };
   for (const [label, items] of PRESET_LIST) group(label, items);
   if (my.length) group('My presets', my.map((P, i) => ['my:' + i, `${P.name} (${P.fils.length} colors)`]));
   const ml = $('myList'); ml.innerHTML = '';
@@ -3040,7 +3051,7 @@ $('preset').addEventListener('change', () => {
   const P = presetObj(k); $('preset').value = ''; if (!P) return;
   const m = state.lastModel, pal = palFrom(P, m ? m.hmin : 350, m ? m.hmax : 1450);
   if (COL.mode === 'four') {
-    if (pal.fils.length !== 4) { setStatus('This preset has more than 4 colors — switch the mode to "More colors" to use it.', true); return; }
+    if (pal.fils.length < 2 || pal.fils.length > CUSTOM_MAX) { setStatus('This preset needs 2–12 colors in custom mode.', true); return; }
     COL.custom = pal; COL.style4 = P.mode === 'contour' ? 'contour' : 'bands';
   } else {
     if (COL.mode === 'fs') COL.fs = pal; else COL.real = pal;
@@ -3496,7 +3507,8 @@ function realCells(p, m) {
   // most used mixes: main + mixes + custom-color slots never exceed MAX_SLOTS, and with a slicer template the
   // mixes also fit its mix slots
   const baseIds = cand.filter(c => COL.mode === 'fs' ? c.base : !c.mix).map(c => c.id);
-  let mixCap = Math.min(MAX_SLOTS - baseIds.length - extraSlots(), Math.max(0, (COL.maxCols | 0) - baseIds.length));
+  const mainCount = COL.mode === 'fs' ? 4 : pal.fils.length;
+  let mixCap = Math.min(MAX_SLOTS - mainCount - extraSlots(), Math.max(0, (COL.maxCols | 0) - mainCount));
   const at = activeTpl(); if (at) mixCap = Math.min(mixCap, at.cfg.filament_is_mixed.filter(tplIsMix).length);
   const keep = new Set([...baseIds, ...[...cnt].filter(e => !baseIds.includes(e[0])).sort((a, b) => b[1] - a[1]).slice(0, Math.max(0, mixCap)).map(e => e[0])]);
   if (keep.size < cnt.size) C = quantizeReal(rpx, lab.filter(q => keep.has(q.id)), cw, ch);
@@ -3779,6 +3791,7 @@ const asgIds = () => { const A = PAL().asg; return { bld: +A.bld, base: +A.base,
 // ===== simple mode: your filaments in, 4 ready-made looks out =====
 COL.simple ??= { fils: [['Yellow', '#f6c21c'], ['Gray', '#a3a6aa'], ['Light blue', '#5fc3d6'], ['Black', '#17181b']], fs: false, ed: 'white', pick: 3 };
 COL.simple.noMix ??= false;
+if (!Array.isArray(COL.simple.fils) || COL.simple.fils.length < 2) COL.simple.fils = [['Yellow', '#f6c21c'], ['Gray', '#a3a6aa'], ['Light blue', '#5fc3d6'], ['Black', '#17181b']];
 COL.simple.hue ??= 0; COL.simple.contrast ??= 100;
 const S_FS = { white: [['Cyan', '#00C3FF'], ['Magenta', '#F54399'], ['Yellow', '#FAE727'], ['White', '#F2F2EF']], gray: [['Cyan', '#08ABFB'], ['Magenta', '#D93B90'], ['Yellow', '#F9ED3D'], ['Gray', '#A9A6A1']], black: [['Cyan', '#00C3FF'], ['Magenta', '#F54399'], ['Yellow', '#FAE727'], ['Black', '#1B1C1E']] };
 let EXPERT = false; try { EXPERT = localStorage.getItem('landscapeMakerExpert') === '1'; } catch (e) {}
@@ -3803,12 +3816,25 @@ function renderSimpleFils() {
       if (!on.checked && COL.simple.fils.filter(x => !x[2]).length <= 2) { on.checked = true; setStatus('At least 2 filaments must stay on.', true); return; }
       COL.simple.fils[i][2] = !on.checked; saveCOL(); renderSimpleFils(); queueSuggestions(true); refreshPick();
     });
-    box.append(mk('div', { className: 'sfil' + (!S.fs && f[2] ? ' off' : '') }, on, col, nm, mk('span', { className: 't', textContent: 'T' + (i + 1) })));
+    const row = mk('div', { className: 'sfil' + (!S.fs && f[2] ? ' off' : '') }, on, col, nm, mk('span', { className: 't', textContent: 'T' + (i + 1) }));
+    if (!S.fs) {
+      const del = mk('button', {type: 'button', className: 'ib x', textContent: '×', title: 'Remove filament', disabled: list.length <= 2 || (!f[2] && list.filter(x => !x[2]).length <= 2)});
+      del.addEventListener('click', () => { if (S.fs || list.length <= 2 || (!f[2] && list.filter(x => !x[2]).length <= 2)) return; S.fils.splice(i, 1); for (const key of ['labelFil', 'cpoiFil']) { if (+COL[key] === i + 1) COL[key] = 'auto'; else if (+COL[key] > i + 1) COL[key] = +COL[key] - 1; } simplePaletteChanged(); });
+      row.append(del);
+    }
+    box.append(row);
   });
+  $('sFilAdd').classList.toggle('hide', S.fs); $('sFilAdd').disabled = S.fils.length >= CUSTOM_MAX;
   $('sFS').checked = S.fs; $('sEd').value = S.ed; $('sEdRow').classList.toggle('hide', !S.fs);
   $('sNoMix').checked = !!S.noMix; $('sNoMix').parentElement.classList.toggle('hide', S.fs);
   $('sHue').value = S.hue; $('sCon').value = S.contrast; $('sHue')._fmt(); $('sCon')._fmt();
 }
+function simplePaletteChanged() {
+  delete COL.simple.opt; recKey = ''; recPick = null; $('sRec').classList.add('hide');
+  saveCOL(); renderSimpleFils(); queueSuggestions(true);
+  if (!EXPERT) applySuggestion(Math.max(0, COL.simple.pick));
+}
+$('sFilAdd').addEventListener('click', () => { const S = COL.simple; if (S.fs || S.fils.length >= CUSTOM_MAX) return; S.fils.push(['New color', '#888888']); simplePaletteChanged(); });
 for (const [id, k] of [['sHue', 'hue'], ['sCon', 'contrast']]) $(id).addEventListener('input', () => { COL.simple[k] = +$(id).value; realCache = null; saveCOL(); queueSuggestions(true); if (EXPERT) colorsChanged(false); else refreshPick(); });
 $('sFS').addEventListener('change', () => { COL.simple.fs = $('sFS').checked; saveCOL(); renderSimpleFils(); queueSuggestions(true); refreshPick(); });
 $('sNoMix').addEventListener('change', () => { COL.simple.noMix = $('sNoMix').checked; saveCOL(); queueSuggestions(true); refreshPick(); });
@@ -3823,7 +3849,7 @@ $('sOpt').addEventListener('click', async () => {
     const p = params(), m = state.lastModel || computeModel(p, state.dem, featsFor(), Math.max(p.printW / 110, p.pitch));
     const pal = PAL(), isBlue = f => { const q = rgb2lab(...hex2rgb(f.color)); return q[2] < -20 && -q[2] > Math.abs(q[1]); };
     let use = pal.fils.filter(f => f.real); const land = use.filter(f => !(f.id === +pal.asg.water && isBlue(f))); if (land.length >= 2) use = land;
-    let cap = MAX_SLOTS - use.length - extraSlots(); const at = activeTpl(); if (at) cap = Math.min(cap, at.cfg.filament_is_mixed.filter(tplIsMix).length);
+    let cap = MAX_SLOTS - pal.fils.length - extraSlots(); const at = activeTpl(); if (at) cap = Math.min(cap, at.cfg.filament_is_mixed.filter(tplIsMix).length);
     const mixes = optimizeMixes(vegTint(realPixels(p, m)), use, Math.max(0, cap));
     COL.simple.opt = { sig: optSig(use), mixes }; saveCOL(); renderSimpleFils(); colorsChanged(true); queueSuggestions(true);
     setStatus(`Colors recalculated: ${mixes.length} mix colors picked for your ${use.length} filaments.`);
@@ -3845,7 +3871,7 @@ function suggestionList() {
   let qs = null; if (m && m.Hs) { const st = Math.max(1, Math.floor(m.Hs.length / 20000)), smp = []; for (let i = 0; i < m.Hs.length; i += st) smp.push(m.Hs[i]); smp.sort((a, b) => a - b); qs = q => smp[Math.min(smp.length - 1, Math.floor(q * smp.length))]; }
   const cq = q => Math.min(0.97, Math.max(0.03, 0.5 + (q - 0.5) * 100 / (S.contrast || 100)));
   const bands = list => list.map((f, i) => ({ fil: f.id, upTo: i === list.length - 1 ? 99999 : Math.round(qs ? qs(cq((i + 1) / list.length)) : lo + (hi - lo) * cq((i + 1) / list.length)) }));
-  const pal = (asg, b) => ({ fils: F.map(f => ({ ...f })), asg: { base: dark.id, core: dark.id, terrain: neutral.id, text: light === dark ? accent.id : light.id, water: (water || dark).id, trail: accent.id, poi: accent.id, rock: -1, bld: light.id, ...asg }, next: 5, bands: b, slopeDeg: 35 });
+  const pal = (asg, b) => ({ fils: F.map(f => ({ ...f })), asg: { base: dark.id, core: dark.id, terrain: neutral.id, text: light === dark ? accent.id : light.id, water: (water || dark).id, trail: accent.id, poi: accent.id, rock: -1, bld: light.id, ...asg }, next: src.length + 1, bands: b, slopeDeg: 35 });
   const hasW = !!water;
   const G = T.filter(f => lum(f) > 45).length >= 2 ? T.filter(f => lum(f) > 45) : T;
   return [
@@ -3953,13 +3979,21 @@ function recommendFilaments(px, k, withMix = false) {
   const mix = {};   // labs of the 1/3 and 2/3 mixes of every catalog pair
   if (withMix) for (let i = 0; i < N; i++) for (let j = i + 1; j < N; j++) mix[i * N + j] = [1 / 3, 2 / 3].map(t => rgb2lab(...hex2rgb(lerpLin(cat[i].hex, cat[j].hex, t))));
   let best = null, bestErr = Infinity;
-  const sets = [], rec = (start, cur) => { if (cur.length === k) { sets.push(cur.slice()); return; } for (let i = start; i < N; i++) { cur.push(i); rec(i + 1, cur); cur.pop(); } };
-  rec(0, []);
-  for (const idx of sets) {
+  k = Math.max(2, Math.min(k, N));
+  const score = (idx, cutoff = Infinity) => {
     const labs = idx.map(i => cat[i].lab);
-    if (withMix) for (let a = 0; a < k; a++) for (let b = a + 1; b < k; b++) labs.push(...mix[idx[a] * N + idx[b]]);
-    let err = 0; for (const q of P) { let m = Infinity; for (const l of labs) { const d = d2(q.lab, l); if (d < m) m = d; } err += q.w * m; if (err >= bestErr) break; }
-    if (err < bestErr) { bestErr = err; best = idx; }
+    if (withMix) for (let a = 0; a < idx.length; a++) for (let b = a + 1; b < idx.length; b++) labs.push(...mix[Math.min(idx[a], idx[b]) * N + Math.max(idx[a], idx[b])]);
+    let err = 0; for (const q of P) { let m = Infinity; for (const l of labs) m = Math.min(m, d2(q.lab, l)); err += q.w * m; if (err >= cutoff) break; } return err;
+  };
+  if (k <= 4) {
+    const rec = (start, cur) => { if (cur.length === k) { const err = score(cur, bestErr); if (err < bestErr) { bestErr = err; best = cur.slice(); } return; } for (let i = start; i <= N - (k - cur.length); i++) { cur.push(i); rec(i + 1, cur); cur.pop(); } };
+    rec(0, []);
+  } else {
+    // Greedy selection plus a replacement pass avoids a combinatorial explosion with larger palettes.
+    best = [];
+    while (best.length < k) { let bi = -1, be = Infinity; for (let i = 0; i < N; i++) if (!best.includes(i)) { const e = score([...best, i], be); if (e < be) { be = e; bi = i; } } best.push(bi); }
+    bestErr = score(best);
+    for (let j = 0; j < k; j++) for (let i = 0; i < N; i++) if (!best.includes(i)) { const trial = best.slice(); trial[j] = i; const e = score(trial, bestErr); if (e < bestErr) { bestErr = e; best = trial; } }
   }
   const pick = best.map(i => ({ name: cat[i].name, hex: cat[i].hex, share: 0, lum: cat[i].lab[0] }));
   for (const q of P) { let bi = 0, bd = Infinity; best.forEach((ci, j) => { const d = d2(q.lab, cat[ci].lab); if (d < bd) { bd = d; bi = j; } }); pick[bi].share += q.w; }
@@ -4283,7 +4317,7 @@ async function rebuildPreview() {
   const tools = [...new Set([...used].map(id => (filById(id) || {}).tool))].sort((a, b) => a - b);
   const fits = p.printW <= p.bed && p.printD + p.strip <= p.bed;
   const nT = FEAT.trails.filter(t => t.on).length, nP = m.prisms.length;
-  const modeTxt = ({ four: '4 colors · ', multi: 'more colors · ', fs: 'Full Spectrum · ' }[COL.mode]) + (imode() === 'real' && !state.img ? 'satellite (imagery loading…)' : { contour: 'contour lines', bands: COL.mode === 'four' ? 'elevation bands' : 'elevation gradient', real: 'satellite colors' }[imode()]) + (state.virt.length ? ` · ${state.virt.length} mix colors` : '');
+  const modeTxt = ({ four: `${PAL().fils.length} colors · `, multi: 'more colors · ', fs: 'Full Spectrum · ' }[COL.mode]) + (imode() === 'real' && !state.img ? 'satellite (imagery loading…)' : { contour: 'contour lines', bands: COL.mode === 'four' ? 'elevation bands' : 'elevation gradient', real: 'satellite colors' }[imode()]) + (state.virt.length ? ` · ${state.virt.length} mix colors` : '');
   if (!EXPERT) queueSuggestions(false);
   $('hud').innerHTML = `<b>${p.printW.toFixed(0)} × ${(p.printD + p.strip).toFixed(0)} × ${m.zmax.toFixed(1)} mm</b>${fits ? '' : ' <span style="color:#ff7a6b">larger than bed</span>'}<br>` +
     `Elevation ${m.hmin.toFixed(0)}–${m.hmax.toFixed(0)} m · scale 1:${Math.round(1e6 / m.scale).toLocaleString('de-AT')}<br>` +
@@ -4398,7 +4432,7 @@ function applyTemplate(parts) {
   const fs = COL.mode === 'fs', pack = fs ? FS.ED[COL.fsEd].fils : null;
   const physColor = k => fs ? pack[k - 1][1] : (PAL().fils.find(f => f.tool === k) || {}).color;
   const maxTool = fs ? 4 : Math.max(0, ...PAL().fils.map(f => f.tool));
-  if (maxTool > P.length) throw new Error(`the template has ${P.length} filaments, ${maxTool} are needed: add filaments in Orca and save the template again`);
+  if (maxTool > P.length) throw new Error(`the template has ${P.length} filaments, ${maxTool} are needed: select None (model only) or add filaments in Orca and save your own template`);
   for (let k = 1; k <= maxTool; k++) { const c = physColor(k); if (c) { set('filament_colour', P[k - 1], c.toUpperCase()); set('filament_multi_colour', P[k - 1], c.toUpperCase()); } }
   const toolOf = id => (PAL().fils.find(f => f.id === +id) || {}).tool;
   const mixes = new Map(), extras = [];
