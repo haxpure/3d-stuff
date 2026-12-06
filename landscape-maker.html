@@ -240,6 +240,8 @@
   <div class="row"><label>Radius (km)<small>from the center to the edge of the map</small></label><input type="number" id="radiusKm" value="10" min="0.25" max="50" step="0.25"></div>
   <button id="fetchBtn">Load terrain</button>
   <div id="status"></div>
+  <div class="hint" id="waterStatus" aria-live="polite">Water not loaded yet.</div>
+  <button type="button" class="sec" id="retryWater" disabled>Reload water only</button>
 
   <div id="simple">
     <h3>Your filaments</h3>
@@ -273,6 +275,10 @@
     <div class="row"><label>Finished width (mm)</label><input type="number" id="printW" value="180" min="40" max="300"></div>
     <div class="row"><label>Finished depth (mm)<small>Includes the label strip</small></label><input type="number" id="printD" value="180" min="40" max="300"></div>
     <div class="hint" id="footprintInfo"></div>
+    <div class="row"><label>Terrain Z height (mm)<small>From print bed to highest terrain point; excludes added features.</small></label><div class="rng"><input type="range" id="zTarget" min="5" max="250" step="0.5" value="40"><output></output></div></div>
+    <label class="check"><input type="checkbox" id="zLock"> Lock terrain Z height</label>
+    <div class="hint">Moving the height slider locks the target. Moving vertical exaggeration unlocks it.</div>
+    <div class="row"><label>Exact Z height (mm)</label><input id="zExact" type="number" min="5" max="250" step="0.5" value="40"></div>
     <div class="row"><label>Bed size (mm)<small>used to center the model</small></label><input type="number" id="bed" value="270" min="100" max="600"></div>
     <div class="row"><label>Mesh resolution (mm)<small>smaller = finer, bigger file</small></label><input type="number" id="pitch" value="0.5" min="0.3" max="2" step="0.1"></div>
     <label class="check"><input type="checkbox" id="fillBed" checked> Trails fill the bed: print size grows to the bed and follows the trail's shape</label>
@@ -281,9 +287,7 @@
 
   <details open><summary>Relief</summary>
     <div class="row"><label>Vertical exaggeration</label><div class="rng"><input type="range" id="vex" min="0.05" max="6" step="0.05" value="2"><output></output></div></div>
-    <div class="row"><label>Terrain Z height (mm)<small>From print bed to highest terrain point; excludes added features.</small></label><div class="rng"><input type="range" id="zTarget" min="5" max="250" step="0.5" value="40"><output></output></div></div>
-    <label class="check"><input type="checkbox" id="zLock"> Lock terrain Z height</label>
-    <div class="hint">Moving the height slider locks the target. Moving vertical exaggeration unlocks it.</div>
+
     <div class="row"><label>Base thickness (mm)</label><input type="number" id="base" value="3" min="1" max="10" step="0.2"></div>
     <div class="row"><label>Min. terrain above base (mm)</label><input type="number" id="floor" value="1.2" min="0.4" max="10" step="0.2"></div>
     <div class="row"><label>Smoothing</label><div class="rng"><input type="range" id="smooth" min="0" max="6" step="1" value="1"><output></output></div></div>
@@ -363,7 +367,7 @@
     <div class="row"><label>Layer height (mm)</label><input type="number" id="layer" value="0.2" min="0.08" max="0.32" step="0.02"></div>
   </details>
 
-  <details open><summary>Water (OpenStreetMap)</summary>
+  <details open id="dWater"><summary>Water (OpenStreetMap)</summary>
     <label class="check"><input type="checkbox" id="wRivers" checked> Rivers &amp; canals</label>
     <label class="check"><input type="checkbox" id="wStreams"> Streams</label>
     <label class="check"><input type="checkbox" id="wLakes" checked> Lakes, ponds &amp; reservoirs</label>
@@ -503,7 +507,7 @@ window.FS = (() => {
     'Center (lat, lon) — paste from Google Maps, or click the map': 'Mittelpunkt (Breite, Länge) – aus Google Maps einfügen oder in die Karte klicken',
     'Center (lat, lon) — or click the map': 'Mittelpunkt (Breite, Länge) – oder in die Karte klicken',
     'Area width': 'Gebietsbreite', 'Area width (m)': 'Gebietsbreite (m)', 'km of real terrain across the print': 'km echtes Gelände über die Druckbreite', 'real distance across the print': 'echte Strecke über die Druckbreite',
-    'Load terrain': 'Gelände laden', 'Load area': 'Gebiet laden', 'Print size': 'Druckgröße', 'Map width (mm)': 'Kartenbreite (mm)', 'Map depth (mm)': 'Kartentiefe (mm)', 'Finished width (mm)': 'Gesamtbreite (mm)', 'Finished depth (mm)': 'Gesamttiefe (mm)', 'Includes the label strip': 'Inklusive Beschriftungsleiste', 'Included in finished depth; 0 = no label': 'In Gesamttiefe enthalten; 0 = keine Beschriftung',
+    'Load terrain': 'Gelände laden', 'Load area': 'Gebiet laden', 'Print size': 'Druckgröße', 'Exact Z height (mm)': 'Exakte Z-Höhe (mm)', 'Terrain Z height (mm)': 'Gelände-Z-Höhe (mm)', 'Lock terrain Z height': 'Gelände-Z-Höhe fixieren', 'Reload water only': 'Nur Wasser neu laden', 'Water not loaded yet.': 'Wasser noch nicht geladen.', 'Loading rivers and lakes…': 'Flüsse und Seen werden geladen…', 'Water data unavailable. Retry without reloading terrain.': 'Wasserdaten nicht verfügbar. Erneut versuchen, ohne das Gelände neu zu laden.', 'Map width (mm)': 'Kartenbreite (mm)', 'Map depth (mm)': 'Kartentiefe (mm)', 'Finished width (mm)': 'Gesamtbreite (mm)', 'Finished depth (mm)': 'Gesamttiefe (mm)', 'Includes the label strip': 'Inklusive Beschriftungsleiste', 'Included in finished depth; 0 = no label': 'In Gesamttiefe enthalten; 0 = keine Beschriftung',
     'Bed size (mm)': 'Druckbett (mm)', 'used to center the model': 'zum Zentrieren des Modells', 'Mesh resolution (mm)': 'Netzauflösung (mm)', 'smaller = finer, bigger file': 'kleiner = feiner, größere Datei',
     'ground detail: roads, trees, roofs. Smaller = finer, bigger file': 'Detail am Boden: Straßen, Bäume, Dächer. Kleiner = feiner, größere Datei',
     'Relief': 'Relief', 'Vertical exaggeration': 'Überhöhung', 'Base thickness (mm)': 'Sockeldicke (mm)', 'Min. terrain above base (mm)': 'Min. Gelände über Sockel (mm)', 'Smoothing': 'Glättung',
@@ -3559,14 +3563,19 @@ function realCells(p, m) {
 }
 
 // ---------- OpenStreetMap (Overpass) ----------
-async function overpass(q, ms = 45000) {
+async function overpass(q, ms = 45000, water = false) {
   let lastErr;
-  for (const url of ['https://overpass-api.de/api/interpreter', 'https://overpass.kumi.systems/api/interpreter']) {
+  const endpoints=['https://overpass.private.coffee/api/interpreter','https://overpass-api.de/api/interpreter'];
+  if (!water) endpoints.reverse();
+  for (const url of endpoints) {
     try {
       const ac = new AbortController(), to = setTimeout(() => ac.abort(), ms);
-      const r = await fetch(url, { method: 'POST', body: 'data=' + encodeURIComponent(q), headers: { 'Content-Type': 'application/x-www-form-urlencoded' }, signal: ac.signal }).finally(() => clearTimeout(to));
-      if (!r.ok) throw new Error('Overpass HTTP ' + r.status);
-      return await r.json();
+      try {
+        const r = await fetch(url, { method: 'POST', body: 'data=' + encodeURIComponent(q), headers: { 'Content-Type': 'application/x-www-form-urlencoded' }, signal: ac.signal });
+        if (!r.ok) throw new Error('Overpass HTTP ' + r.status);
+        const j=await r.json(); if (!Array.isArray(j.elements) || j.remark) throw new Error(j.remark || 'Incomplete Overpass response');
+        return j;
+      } finally { clearTimeout(to); }
     } catch (err) { lastErr = err; }
   }
   throw lastErr;
@@ -3588,26 +3597,48 @@ function assembleRings(segs) {
   }
   return rings;
 }
-const waterCache = new Map();
-async function loadWater(p) {
-  const bb = bboxStr(p, 0.01);
-  if (waterCache.has(bb)) return waterCache.get(bb);
-  const q = `[out:json][timeout:90];(way["waterway"~"^(river|canal|stream|riverbank)$"](${bb});way["natural"="water"](${bb});way["landuse"="reservoir"](${bb});relation["natural"="water"](${bb});relation["landuse"="reservoir"](${bb});relation["waterway"="riverbank"](${bb}););out geom;`;
-  const j = await overpass(q, 60000);
-  const lines = [], areas = [];
-  const cls = t => (t.waterway === 'riverbank' || /^(river|stream|canal|rapids|ditch|drain)$/.test(t.water || '')) ? 'river' : 'lake';
-  const g2a = g => g.filter(Boolean).map(q => [q.lat, q.lon]);
-  for (const el of j.elements) {
-    const t = el.tags || {};
-    if (el.type === 'way' && el.geometry) {
-      if (/^(river|canal|stream)$/.test(t.waterway || '')) { if (t.tunnel && t.tunnel !== 'no') continue; lines.push({ kind: t.waterway, width: parseFloat(t.width) || 0, pts: g2a(el.geometry) }); }
-      else areas.push({ cls: cls(t), rings: [g2a(el.geometry)] });
-    } else if (el.type === 'relation' && el.members) {
-      const rings = assembleRings(el.members.filter(m => m.type === 'way' && m.geometry && m.role !== 'subarea').map(m => g2a(m.geometry)));
-      if (rings.length) areas.push({ cls: cls(t), rings });
+const waterCache = new Map(), waterPending = new Map();
+function parseWater(elements) {
+  const lines=[],areas=[],seen=new Set();
+  const cls=t=>(t.waterway==='riverbank'||/^(river|stream|canal|rapids|ditch|drain)$/.test(t.water||''))?'river':'lake';
+  const g2a=g=>g.filter(q=>q&&Number.isFinite(q.lat)&&Number.isFinite(q.lon)).map(q=>[q.lat,q.lon]);
+  for(const el of elements){
+    const key=el.type+':'+el.id;if(seen.has(key))continue;seen.add(key);
+    const t=el.tags||{};
+    if(el.type==='way'&&el.geometry){
+      const pts=g2a(el.geometry);
+      if(/^(river|canal|stream)$/.test(t.waterway||'')){if(t.tunnel&&t.tunnel!=='no')continue;if(pts.length>=2)lines.push({kind:t.waterway,width:parseFloat(t.width)||0,pts});}
+      else if(pts.length>=3)areas.push({cls:cls(t),rings:[pts]});
+    }else if(el.type==='relation'&&el.members){
+      const rings=assembleRings(el.members.filter(m=>m.type==='way'&&m.geometry&&m.role!=='subarea').map(m=>g2a(m.geometry)));
+      if(rings.length)areas.push({cls:cls(t),rings});
     }
   }
-  const out = { lines, areas }; waterCache.set(bb, out); return out;
+  return {lines,areas};
+}
+async function loadWater(p,force=false){
+  const bb=bboxStr(p,0.01);
+  if(!force&&waterCache.has(bb))return waterCache.get(bb);
+  if(waterPending.has(bb))return waterPending.get(bb);
+  const pr=(async()=>{
+    const lq=`way["waterway"~"^(river|canal|stream)$"](${bb});`;
+    const aq=`way["waterway"="riverbank"](${bb});way["natural"="water"](${bb});way["landuse"="reservoir"](${bb});relation["natural"="water"](${bb});relation["landuse"="reservoir"](${bb});relation["waterway"="riverbank"](${bb});`;
+    const query=q=>`[out:json][timeout:35];(${q});out geom;`;
+    let elements=[],partial=false,linesOK=true,areasOK=true;
+    try{elements=(await overpass(query(lq+aq),40000,true)).elements;}
+    catch(e){
+      const results=[];
+      for(const q of [lq,aq]){try{results.push((await overpass(query(q),40000,true)).elements);}catch(err){results.push(null);}}
+      linesOK=results[0]!==null;areasOK=results[1]!==null;
+      if(!linesOK&&!areasOK)throw e;
+      partial=!linesOK||!areasOK;elements=results.flatMap(x=>x||[]);
+    }
+    const out={...parseWater(elements),partial,linesOK,areasOK};
+    if(!partial){waterCache.set(bb,out);if(waterCache.size>16)waterCache.delete(waterCache.keys().next().value);}
+    return out;
+  })();
+  waterPending.set(bb,pr);
+  try{return await pr;}finally{waterPending.delete(bb);}
 }
 function clipSegs(segs, p) {
   const [[s, w], [n, e]] = areaBounds(p), ps = (n - s) * 0.03, pw = (e - w) * 0.03;
@@ -3747,7 +3778,7 @@ terrainMat.onBeforeCompile = sh => {
 const baseMat = new THREE.MeshStandardMaterial({ roughness: 0.7 });
 const poiMat = new THREE.MeshStandardMaterial({ roughness: 0.5, metalness: 0.1 }), cpoiMat = new THREE.MeshStandardMaterial({ roughness: 0.5, metalness: 0.1 });
 let labelTex = null;
-const labelMat = new THREE.MeshStandardMaterial({ transparent: true, alphaTest: 0.5, roughness: 0.8 });
+const labelMat = new THREE.MeshStandardMaterial({ roughness: 0.8 });
 
 // World-space rulers track the model through orbit, zoom and pan.
 function updateDimensions(p,m) {
@@ -3785,6 +3816,7 @@ function syncZControl(p,m) {
     v.max=Math.max(6,Math.ceil(actual)); v.value=Math.max(+v.min,actual); v._fmt();
   }
   el._fmt();
+  const exact=$('zExact'); exact.min=el.min; exact.max=el.max; if(document.activeElement!==exact) exact.value=el.value;
 }
 
 function resize() { const r = view.getBoundingClientRect(); renderer.setSize(r.width, r.height); camera.aspect = r.width / r.height; camera.updateProjectionMatrix(); }
@@ -3915,7 +3947,7 @@ let EXPERT = false; try { EXPERT = localStorage.getItem('landscapeMakerExpert') 
 function applyExpert() {
   $('expert').checked = EXPERT; $('simple').classList.toggle('hide', EXPERT);
   if (EXPERT) $('rowRealContours').after($('sTune')); else $('sOpts').before($('sTune'));
-  for (const d of document.querySelectorAll('aside details')) d.classList.toggle('hide', !EXPERT && !['dLabel', 'dPoi', 'dTrails', 'dPrint', 'dBld'].includes(d.id));
+  for (const d of document.querySelectorAll('aside details')) d.classList.toggle('hide', !EXPERT && !['dLabel', 'dPoi', 'dTrails', 'dPrint', 'dBld', 'dWater'].includes(d.id));
   if (!EXPERT) { queueSuggestions(true); if (state.dem) schedule(); }
 }
 $('expert').addEventListener('change', () => { EXPERT = $('expert').checked; try { localStorage.setItem('landscapeMakerExpert', EXPERT ? '1' : '0'); } catch (e) {} applyExpert(); });
@@ -4487,9 +4519,13 @@ function renderFilamentUsage(p,m,plan,A) {
   box.append(table,mk('div',{className:'hint',textContent:'Least swaps first. Estimated entries into each tool, assuming one visit per tool per layer (initial tool excluded). Mix components are counted separately. Volume is solid geometry, not slicer consumption. Buildings and label text excluded. Actual swaps depend on slicer settings.'}));
 }
 
+let previewGeneration=0;
 async function rebuildPreview() {
   if (!state.dem) return;
+  const generation=++previewGeneration;
   const p = params();
+  const tm=p.strip>0?await textMask(p):null;
+  if(generation!==previewGeneration)return;
   if ((imode() === 'real' || LOOK === 'real') && !state.img) ensureImagery().catch(() => {});
   const maxV = 260000; const pp = Math.max(p.pitch, Math.sqrt(p.printW * p.printD / maxV));
   const m = computeModel(p, state.dem, featsFor(), pp); state.lastModel = m;
@@ -4523,11 +4559,9 @@ async function rebuildPreview() {
     const gn = gp.toNonIndexed(); gn.computeVertexNormals(); gp.dispose(); group.add(new THREE.Mesh(gn, pr.center ? cpoiMat : poiMat));
   }
   const bx = new THREE.Mesh(new THREE.BoxGeometry(p.printW, p.printD + p.strip, p.base), baseMat); bx.position.set(p.printW / 2, (p.printD - p.strip) / 2, p.base / 2); group.add(bx);
-  if (p.strip > 0) {
-    const { cv } = await textCanvas(p, '#ffffff');
-    if (labelTex) labelTex.dispose(); labelTex = new THREE.CanvasTexture(cv); labelTex.colorSpace = THREE.SRGBColorSpace; labelTex.anisotropy = 8;
-    labelMat.map = labelTex; labelMat.needsUpdate = true;
-    const lm = new THREE.Mesh(new THREE.PlaneGeometry(p.printW, p.strip), labelMat); lm.position.set(p.printW / 2, -p.strip / 2, p.base + p.textH); group.add(lm);
+  if(tm){
+    const body=pixelBody(tm.M,tm.w,tm.h,tm.px,0,-p.strip,p.base,p.base+p.textH);
+    if(body){const gText=new THREE.BufferGeometry();gText.setAttribute('position',new THREE.BufferAttribute(body.V,3));gText.setIndex(new THREE.BufferAttribute(body.F,1));gText.computeVertexNormals();group.add(new THREE.Mesh(gText,labelMat));}
   }
   // color textures
   const rgbOf = new Map([...PAL().fils, ...state.virt].map(f => [f.id, hex2rgb((filById(f.id) || f).color)])), A = PAL().asg;
@@ -4580,29 +4614,44 @@ async function rebuildPreview() {
 }
 
 // ---------- loading ----------
-let loadSeq = 0;
+let loadSeq=0,waterSeq=0,waterAreaKey=null;
+function waterKey(p){return bboxStr(p,0.01);}
+async function updateWaterOnly(p,areaSeq,pending=null){
+  const wseq=++waterSeq,key=waterKey(p),box=$('waterStatus'),btn=$('retryWater');
+  btn.disabled=true;box.textContent='Loading rivers and lakes…';
+  try{
+    let water=await (pending||loadWater(p,true));
+    if(wseq!==waterSeq||areaSeq!==loadSeq||key!==waterAreaKey||key!==waterKey(params()))return;
+    if(state.water&&water.partial){
+      const old=state.water;
+      water={...water,lines:water.linesOK?water.lines:old.lines,areas:water.areasOK?water.areas:old.areas,linesOK:water.linesOK||old.linesOK,areasOK:water.areasOK||old.areasOK};
+      water.partial=!water.linesOK||!water.areasOK;
+    }
+    state.water=water;
+    box.textContent=(water.partial?'Partial water data: ':'Water loaded: ')+water.lines.length+' river/stream segments, '+water.areas.length+' water areas.'+(water.partial?' Retry to load missing data.':'');
+    await rebuildPreview();
+  }catch(e){if(wseq===waterSeq&&areaSeq===loadSeq)box.textContent='Water data unavailable. Retry without reloading terrain.';}
+  finally{if(wseq===waterSeq&&areaSeq===loadSeq)btn.disabled=false;}
+}
+$('retryWater').addEventListener('click',()=>{if(state.dem&&waterAreaKey===waterKey(params()))updateWaterOnly(params(),loadSeq);});
 async function loadArea() {
   const seq = ++loadSeq; const p = params();
   if (!parseCoords($('coords').value)) { setStatus('Could not read the coordinates — use e.g. "47.115, 15.45".', true); return; }
   updateFootprintInfo(); updateMap(true); busy(true, 'Loading terrain…'); $('fetchBtn').disabled = true;
   try {
-    const waterP = loadWater(p).catch(err => { console.warn(err); return null; });
-    const dem = await loadDEM(p);
+    $('retryWater').disabled=true; $('waterStatus').textContent='Loading rivers and lakes…'; ++waterSeq; waterAreaKey=null;
+    const waterP=loadWater(p);waterP.catch(()=>{});
+    const dem=await loadDEM(p);
     if (seq !== loadSeq) return;
     if (state.img && state.img.tex) state.img.tex.dispose();
-    state.dem = dem; state.water = null; state.img = null; state.fitted = false;
+    state.dem = dem; state.water = null; state.img = null; state.fitted = false; waterAreaKey=waterKey(p);
     $('sAceList').textContent='Load terrain to optimize filament placement.';
-    setStatus('Terrain loaded — loading rivers & lakes in the background…');
+    setStatus('Terrain loaded.');
     await rebuildPreview();
     if ($('bOn').checked) loadBuildings(p);
     $('dl3mf').disabled = $('dlStl').disabled = false;
     busy(false);
-    waterP.then(async water => {
-      if (seq !== loadSeq) return;
-      state.water = water;
-      if (water) { await rebuildPreview(); setStatus(`Terrain and water loaded (${water.lines.length} river segments, ${water.areas.length} water areas).`); }
-      else setStatus('Terrain loaded. River data (OpenStreetMap) not reachable right now — model without rivers. Press "Load terrain" to retry.', true);
-    });
+    updateWaterOnly(p,seq,waterP);
   } catch (err) { console.error(err); setStatus(err.message + ' — check your internet connection.', true); }
   finally { if (seq === loadSeq) { busy(false); $('fetchBtn').disabled = false; } }
 }
@@ -4617,7 +4666,9 @@ for (const id of ['printW','printD','strip']) $(id).addEventListener('input',upd
 updateFootprintInfo();
 let pvTimer;
 function schedule() { save(); clearTimeout(pvTimer); pvTimer = setTimeout(() => rebuildPreview().catch(e => { console.error(e); setStatus(e.message, true); }), 150); }
-$('zTarget').addEventListener('input',()=>{ $('zLock').checked=true; schedule(); });
+$('zTarget').addEventListener('input',()=>{ $('zExact').value=$('zTarget').value; $('zLock').checked=true; schedule(); });
+$('zExact').addEventListener('change',()=>{const el=$('zTarget'),n=+$('zExact').value;if(!Number.isFinite(n))return;el.max=Math.max(+el.max,n);el.value=Math.max(+el.min,n);el._fmt();$('zExact').value=el.value;$('zLock').checked=true;schedule();});
+$('zExact').value=$('zTarget').value;
 $('zLock').addEventListener('change',schedule);
 $('vex').addEventListener('input',()=>{ $('zLock').checked=false; schedule(); });
 for (const id of ['bed','pitch','base','floor','smooth','interval','firstContour','sheetLayers','layer','riverW','streamW','carve','recess','minLake','trailW','trailH','trailDepth','poiSize','poiH','textH','textScale','line1','line2', ...BOOL.filter(k => !['bOn', 'bPrint', 'shadows'].includes(k)), 'trailMode']) $(id).addEventListener('input', schedule);
