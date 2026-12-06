@@ -168,7 +168,9 @@
   #status.err { color:#ff7a6b; }
   main { position:relative; }
   #view { position:absolute; inset:0; }
-  #labels { position:absolute; inset:0; pointer-events:none; overflow:hidden; }
+  #labels, #dimLabels { position:absolute; inset:0; pointer-events:none; overflow:hidden; }
+  .dimlabel { position:absolute; top:0; left:0; padding:3px 6px; border-radius:4px; background:rgba(17,19,23,.9); font:600 12px Inter,sans-serif; white-space:nowrap; border:1px solid currentColor; }
+  #lookBar { flex-wrap:wrap; max-width:calc(100% - 28px); }
   .plabel { position:absolute; left:0; top:0; font-size:11px; background:rgba(17,19,23,.8); border:1px solid var(--line); padding:1px 6px; border-radius:4px; white-space:nowrap; color:var(--text); }
   #hud { position:absolute; left:14px; bottom:12px; background:rgba(17,19,23,.82); border:1px solid var(--line); border-radius:8px; padding:8px 10px; font-size:12px; color:#c7cbd3; pointer-events:none; max-width:60%; }
   #hud b { color:var(--text); }
@@ -277,7 +279,10 @@
   </details>
 
   <details open><summary>Relief</summary>
-    <div class="row"><label>Vertical exaggeration</label><div class="rng"><input type="range" id="vex" min="1" max="6" step="0.1" value="2"><output></output></div></div>
+    <div class="row"><label>Vertical exaggeration</label><div class="rng"><input type="range" id="vex" min="0.05" max="6" step="0.05" value="2"><output></output></div></div>
+    <div class="row"><label>Terrain Z height (mm)<small>From print bed to highest terrain point; excludes added features.</small></label><div class="rng"><input type="range" id="zTarget" min="5" max="250" step="0.5" value="40"><output></output></div></div>
+    <label class="check"><input type="checkbox" id="zLock"> Lock terrain Z height</label>
+    <div class="hint">Moving the height slider locks the target. Moving vertical exaggeration unlocks it.</div>
     <div class="row"><label>Base thickness (mm)</label><input type="number" id="base" value="3" min="1" max="10" step="0.2"></div>
     <div class="row"><label>Min. terrain above base (mm)</label><input type="number" id="floor" value="1.2" min="0.4" max="10" step="0.2"></div>
     <div class="row"><label>Smoothing</label><div class="rng"><input type="range" id="smooth" min="0" max="6" step="1" value="1"><output></output></div></div>
@@ -422,8 +427,8 @@
 </aside>
 <main>
   <div id="view"></div>
-  <div id="labels"></div>
-  <div id="lookBar"><button type="button" data-look="real">Realistic</button><button type="button" data-look="print">Print colors</button><label><input type="checkbox" id="shadows" checked> Shadows</label></div>
+  <div id="labels"></div><div id="dimLabels" aria-hidden="true"></div>
+  <div id="lookBar"><button type="button" data-look="real">Realistic</button><button type="button" data-look="print">Print colors</button><label><input type="checkbox" id="shadows" checked> Shadows</label><label><input type="checkbox" id="showDims" checked> XYZ dimensions</label></div>
   <div id="hud">Load a location to start.</div>
   <div id="busy">Working…</div>
 </main>
@@ -2131,6 +2136,17 @@ class U32 { constructor(n = 1 << 16) { this.a = new Uint32Array(n); this.n = 0; 
   push3(x, y, z) { if (this.n + 3 > this.a.length) { const b = new Uint32Array(this.a.length * 2); b.set(this.a); this.a = b; } this.a[this.n++] = x; this.a[this.n++] = y; this.a[this.n++] = z; }
   get arr() { return this.a.subarray(0, this.n); } }
 
+function terrainVerticalScale(p, scale, hmin, hmax) {
+  const range = hmax - hmin;
+  if (p.zLock && range > 1e-6) return Math.max(1e-9, p.zTarget - p.base - p.floor) / range;
+  return scale / 1000 * p.vex;
+}
+function dimensionMetrics(p,m) {
+  let peak=0, low=Infinity, modelZ=Math.max(m.zmax,p.base+(p.strip>0?p.textH:0));
+  for (const z of m.Zc) { peak=Math.max(peak,z); low=Math.min(low,z); }
+  return {x:p.printW,y:p.printD+p.strip,z:peak,relief:Math.max(0,peak-low),modelZ,bed:p.bed,clearX:(p.bed-p.printW)/2,clearY:(p.bed-p.printD-p.strip)/2};
+}
+
 function geom(p) {
   const scale = p.printW / p.areaKm;            // mm per km
   const areaKmY = p.printD / scale;
@@ -2232,7 +2248,7 @@ function computeModel(p, dem, feats, pitch) {
   const Hs = A;
   let hmin = Infinity, hmax = -Infinity;
   for (let i = 0; i < N; i++) { if (Hs[i] < hmin) hmin = Hs[i]; if (Hs[i] > hmax) hmax = Hs[i]; }
-  const VS = scale / 1000 * p.vex, z0 = p.base + p.floor;
+  const z0 = p.base + p.floor, VS = terrainVerticalScale(p, scale, hmin, hmax);
   const zof = e => z0 + (e - hmin) * VS;
   const toMM = (lat, lon) => [((lon - p.lon) * kl + p.areaKm / 2) * scale, ((lat - p.lat) * KM_LAT + areaKmY / 2) * scale];
   const rad = w => Math.max(w / 2 - d * 0.35, d * 0.72);
@@ -2832,7 +2848,7 @@ const nextFrame = () => new Promise(r => requestAnimationFrame(() => setTimeout(
 // ---------- params ----------
 const NUM = ['radiusKm','bex','defH','roofPitch','roofMaxW','minBld','printW','printD','bed','pitch','vex','base','floor','smooth','interval','firstContour','sheetLayers','layer','riverW','streamW','carve','recess','minLake','trailW','trailH','trailDepth','poiSize','poiH','poiCenterSize','poiCenterH','osmMax','strip','textH','textScale'];
 const BOOL = ['bOn','bPrint','shadows','wRivers','wStreams','wLakes','wRiverAreas','wFlat','wFlow','wWidthTag'];
-const SAVE = [...NUM, ...BOOL, 'bMode','roofCol','addrLabel','coords','line1','line2','trailMode','poiShape','wptPoi','poiNames','poiCenter','poiCenterShape','poiCenterName','addr','fillBed'];
+const SAVE = [...NUM, ...BOOL, 'zTarget','zLock','showDims','bMode','roofCol','addrLabel','coords','line1','line2','trailMode','poiShape','wptPoi','poiNames','poiCenter','poiCenterShape','poiCenterName','addr','fillBed'];
 let line2Auto = true;
 // shadows cost a lot on phones: off there unless switched on before
 try { if (matchMedia('(pointer: coarse)').matches) $('shadows').checked = false; } catch (e) {}
@@ -2856,7 +2872,7 @@ function params() {
   const p = {}; for (const k of NUM) p[k] = parseFloat($(k).value) || 0;
   for (const k of BOOL) p[k] = $(k).checked;
   const c = parseCoords($('coords').value) || [47.115, 15.45]; p.lat = c[0]; p.lon = c[1];
-  p.trailMode = $('trailMode').value;
+  p.trailMode = $('trailMode').value; p.zTarget = +$('zTarget').value; p.zLock = $('zLock').checked;
   p.pitch = Math.max(0.3, p.pitch); p.layer = Math.max(0.05, p.layer); p.areaKm = Math.max(0.5, 2 * p.radiusKm);
   if (p.strip > 0 && p.strip < 6) p.strip = 6;
   return p;
@@ -2867,7 +2883,7 @@ if (line2Auto || !$('line2').value) { line2Auto = true; updateLine2(); }
 
 for (const el of document.querySelectorAll('.rng')) {
   const r = el.querySelector('input'), o = el.querySelector('output');
-  const f = () => o.textContent = (+r.value).toFixed(r.step < 1 ? (r.step < 0.1 ? 2 : 1) : 0) + (r.id === 'vex' || r.id === 'bex' ? '×' : r.id === 'sHue' || r.id === 'roofPitch' ? '°' : r.id === 'sCon' || r.id === 'shade' ? '%' : '');
+  const f = () => o.textContent = (+r.value).toFixed(r.step < 1 ? (r.step < 0.1 ? 2 : 1) : 0) + (r.id === 'vex' || r.id === 'bex' ? '×' : r.id === 'zTarget' ? ' mm' : r.id === 'sHue' || r.id === 'roofPitch' ? '°' : r.id === 'sCon' || r.id === 'shade' ? '%' : '');
   r._fmt = f; r.addEventListener('input', f); f();
 }
 function trailRows() { const inl = $('trailMode').value === 'inlay'; $('rowTrailH').classList.toggle('hide', inl); $('rowTrailD').classList.toggle('hide', !inl); }
@@ -3701,7 +3717,11 @@ sun.shadow.bias = -0.00008; sun.shadow.normalBias = 0.04;
 const fill = new THREE.DirectionalLight(0xffffff, 0.45); fill.position.set(250, -200, 120); scene.add(fill);
 const group = new THREE.Group(); scene.add(group);
 const bldGroup = new THREE.Group(); scene.add(bldGroup);
-const bedLine = new THREE.LineLoop(new THREE.BufferGeometry(), new THREE.LineBasicMaterial({ color: 0x3a3f4a })); scene.add(bedLine);
+const bedLine = new THREE.LineLoop(new THREE.BufferGeometry(), new THREE.LineBasicMaterial({ color: 0x8996a9 })); scene.add(bedLine);
+const dimGroup=new THREE.Group(); scene.add(dimGroup); let dimLabels=[];
+const dimLabelsEl=$('dimLabels');
+function showDimensions(){ dimGroup.visible=$('showDims').checked; dimLabelsEl.style.display=dimGroup.visible?'':'none'; }
+$('showDims').addEventListener('change',()=>{showDimensions();save();}); showDimensions();
 
 const blankTex = () => { const t = new THREE.DataTexture(new Uint8Array(4), 1, 1); t.needsUpdate = true; return t; };
 const U = { uZTex: { value: blankTex() }, uCellTex: { value: blankTex() }, uZMax: { value: 1 }, uUseCell: { value: 0 }, uSize: { value: new THREE.Vector2(1, 1) },
@@ -3719,6 +3739,44 @@ const poiMat = new THREE.MeshStandardMaterial({ roughness: 0.5, metalness: 0.1 }
 let labelTex = null;
 const labelMat = new THREE.MeshStandardMaterial({ transparent: true, alphaTest: 0.5, roughness: 0.8 });
 
+// World-space rulers track the model through orbit, zoom and pan.
+function updateDimensions(p,m) {
+  const d=dimensionMetrics(p,m), pad=Math.max(5,Math.min(p.printW,d.y)*.055), tick=pad*.32;
+  for(const child of [...dimGroup.children]) { dimGroup.remove(child); child.geometry.dispose(); child.material.dispose(); }
+  dimLabelsEl.innerHTML=''; dimLabels=[];
+  const vec=a=>new THREE.Vector3(...a);
+  function ruler(a,b,color,label,offset) {
+    const av=vec(a),bv=vec(b),t=vec(offset).multiplyScalar(tick), pts=[av,bv,av.clone().sub(t),av.clone().add(t),bv.clone().sub(t),bv.clone().add(t)];
+    const line=new THREE.LineSegments(new THREE.BufferGeometry().setFromPoints(pts),new THREE.LineBasicMaterial({color,depthTest:false,depthWrite:false,transparent:true,opacity:.9}));
+    line.renderOrder=10; dimGroup.add(line);
+    const el=mk('div',{className:'dimlabel',textContent:label}); el.style.color='#'+color.toString(16).padStart(6,'0'); dimLabelsEl.append(el);
+    dimLabels.push({el,v:av.clone().lerp(bv,.5)});
+  }
+  const front=-p.strip-pad, left=-pad, z=.2;
+  ruler([0,front,z],[d.x,front,z],0xff7777,'X '+d.x.toFixed(1)+' mm',[0,1,0]);
+  ruler([left,-p.strip,z],[left,p.printD,z],0x72df9c,'Y '+d.y.toFixed(1)+' mm',[1,0,0]);
+  ruler([left,front,0],[left,front,d.z],0x78b8ff,'Z '+d.z.toFixed(1)+' mm',[1,0,0]);
+  const cx=d.x/2,cy=(p.printD-p.strip)/2,bh=p.bed/2;
+  const bedEl=mk('div',{className:'dimlabel',textContent:'Bed '+p.bed.toFixed(0)+' × '+p.bed.toFixed(0)+' mm'});bedEl.style.color='#c1cbd9';dimLabelsEl.append(bedEl);
+  dimLabels.push({el:bedEl,v:vec([cx+bh,cy+bh,0])});
+  let iMax=0; for(let i=1;i<m.Zc.length;i++) if(m.Zc[i]>m.Zc[iMax])iMax=i;
+  const ref=new THREE.Line(new THREE.BufferGeometry().setFromPoints([vec([left,front,d.z]),vec([m.xs[iMax%m.nx],m.ys[Math.floor(iMax/m.nx)],d.z])]),new THREE.LineDashedMaterial({color:0x78b8ff,dashSize:3,gapSize:2,depthTest:false,depthWrite:false,transparent:true,opacity:.5}));
+  ref.computeLineDistances();ref.renderOrder=9;dimGroup.add(ref);showDimensions();
+  return d;
+}
+function syncZControl(p,m) {
+  const nominal=m.zof(m.hmax);
+  const el=$('zTarget'), v=$('vex');
+  el.min=Math.ceil((p.base+p.floor)*2)/2;
+  el.max=Math.max(250,Math.ceil(nominal),+el.value,+el.min);
+  if(!p.zLock) el.value=Math.max(+el.min,nominal);
+  else {
+    const actual=m.hmax>m.hmin? terrainVerticalScale(p,m.scale,m.hmin,m.hmax)*1000/m.scale : p.vex;
+    v.max=Math.max(6,Math.ceil(actual)); v.value=Math.max(+v.min,actual); v._fmt();
+  }
+  el._fmt();
+}
+
 function resize() { const r = view.getBoundingClientRect(); renderer.setSize(r.width, r.height); camera.aspect = r.width / r.height; camera.updateProjectionMatrix(); }
 new ResizeObserver(resize).observe(view); resize();
 let poiLabels = []; const tmpV = new THREE.Vector3();
@@ -3729,6 +3787,11 @@ let poiLabels = []; const tmpV = new THREE.Vector3();
   if (Math.abs(camera.near - near) > near * 0.05) { camera.near = near; camera.far = Math.max(3000, dist * 20); camera.updateProjectionMatrix(); }
   renderer.render(scene, camera);
   const W = renderer.domElement.clientWidth, H = renderer.domElement.clientHeight, show = $('poiNames').checked;
+  if(dimGroup.visible) for(const lb of dimLabels) {
+    tmpV.copy(lb.v).project(camera); const vis=tmpV.z>=-1&&tmpV.z<=1&&Math.abs(tmpV.x)<1.1&&Math.abs(tmpV.y)<1.1;
+    lb.el.style.display=vis?'':'none';
+    if(vis) lb.el.style.transform=`translate(${(tmpV.x+1)/2*W}px, ${(1-tmpV.y)/2*H}px) translate(-50%,-50%)`;
+  }
   for (const lb of poiLabels) {
     tmpV.copy(lb.v).project(camera); const vis = show && tmpV.z < 1;
     lb.el.style.display = vis ? '' : 'none';
@@ -3980,7 +4043,7 @@ function renderSuggestions() {
   if (EXPERT) return;
   const box = $('sOpts');
   if (!state.dem) { box.innerHTML = ''; $('sHint').classList.remove('hide'); return; }
-  const p = params(), key = JSON.stringify([p.lat, p.lon, p.areaKm, p.printW, p.printD, p.vex, p.smooth, !!state.water, state.img && state.img.key, COL.simple, FEAT.trails.length]);
+  const p = params(), key = JSON.stringify([p.lat, p.lon, p.areaKm, p.printW, p.printD, p.vex, p.zLock, p.zTarget, p.smooth, !!state.water, state.img && state.img.key, COL.simple, FEAT.trails.length]);
   if (key === sugKey) return; sugKey = key;
   $('sHint').classList.add('hide');
   const m = computeModel(p, state.dem, featsFor(), Math.max(p.printW / 110, p.pitch));
@@ -4478,6 +4541,7 @@ async function rebuildPreview() {
 
   const bh = p.bed / 2, cx = p.printW / 2, cy = (p.printD - p.strip) / 2;
   bedLine.geometry.setFromPoints([new THREE.Vector3(cx - bh, cy - bh, 0), new THREE.Vector3(cx + bh, cy - bh, 0), new THREE.Vector3(cx + bh, cy + bh, 0), new THREE.Vector3(cx - bh, cy + bh, 0)]);
+  const dims=updateDimensions(p,m); syncZControl(p,m);
   // sun & shadow box over the whole model
   const R = Math.hypot(p.printW, p.printD + p.strip) / 2 * 1.05, SD = 400;
   sun.target.position.set(cx, cy, 0); sun.position.copy(SUN_DIR).multiplyScalar(SD).add(sun.target.position);
@@ -4496,8 +4560,10 @@ async function rebuildPreview() {
   const nT = FEAT.trails.filter(t => t.on).length, nP = m.prisms.length;
   const modeTxt = ({ four: `${PAL().fils.length} colors · `, multi: 'more colors · ', fs: 'Full Spectrum · ' }[COL.mode]) + (imode() === 'real' && !state.img ? 'satellite (imagery loading…)' : { contour: 'contour lines', bands: COL.mode === 'four' ? 'elevation bands' : 'elevation gradient', real: 'satellite colors' }[imode()]) + (state.virt.length ? ` · ${state.virt.length} mix colors` : '');
   if (!EXPERT) queueSuggestions(false);
-  $('hud').innerHTML = `<b>${p.printW.toFixed(0)} × ${(p.printD + p.strip).toFixed(0)} × ${m.zmax.toFixed(1)} mm</b>${fits ? '' : ' <span style="color:#ff7a6b">larger than bed</span>'}<br>` +
+  $('hud').innerHTML = `<b>${p.printW.toFixed(0)} × ${(p.printD + p.strip).toFixed(0)} × ${dims.modelZ.toFixed(1)} mm</b>${fits ? '' : ' <span style="color:#ff7a6b">larger than bed</span>'}<br>` +
     `Elevation ${m.hmin.toFixed(0)}–${m.hmax.toFixed(0)} m · scale 1:${Math.round(1e6 / m.scale).toLocaleString('de-AT')}<br>` +
+    `Bed ${p.bed.toFixed(0)} × ${p.bed.toFixed(0)} mm · ${fits ? 'Clearance per side: X '+dims.clearX.toFixed(1)+' / Y '+dims.clearY.toFixed(1)+' mm' : 'Footprint exceeds bed'}<br>` +
+    `Terrain Z ${dims.z.toFixed(1)} mm · relief ${dims.relief.toFixed(1)} mm (excl. buildings)<br>` +
     `${modeTxt} · ${used.size} filaments on ${tools.length} tools (${tools.map(t => 'T' + t).join(' ')})<br>` +
     `${m.sheets.length} contours · ${state.water ? `water on (${m.nLakes} lakes)` : 'water unavailable'} · ${nT} trails · ${nP} POIs${m.poiSkipped ? ` <span style="color:#ff7a6b">(${m.poiSkipped} too close to the edge)</span>` : ''}<br><span id="hudBld"></span>`;
   bldStatus(); scheduleBld();
@@ -4536,7 +4602,10 @@ $('fetchBtn').addEventListener('click', () => { const q = $('addr').value.trim()
 for (const id of ['coords', 'radiusKm', 'printW', 'printD']) $(id).addEventListener('change', onLocationChange);
 let pvTimer;
 function schedule() { save(); clearTimeout(pvTimer); pvTimer = setTimeout(() => rebuildPreview().catch(e => { console.error(e); setStatus(e.message, true); }), 150); }
-for (const id of ['bed','pitch','vex','base','floor','smooth','interval','firstContour','sheetLayers','layer','riverW','streamW','carve','recess','minLake','trailW','trailH','trailDepth','poiSize','poiH','strip','textH','textScale','line1','line2', ...BOOL.filter(k => !['bOn', 'bPrint', 'shadows'].includes(k)), 'trailMode']) $(id).addEventListener('input', schedule);
+$('zTarget').addEventListener('input',()=>{ $('zLock').checked=true; schedule(); });
+$('zLock').addEventListener('change',schedule);
+$('vex').addEventListener('input',()=>{ $('zLock').checked=false; schedule(); });
+for (const id of ['bed','pitch','base','floor','smooth','interval','firstContour','sheetLayers','layer','riverW','streamW','carve','recess','minLake','trailW','trailH','trailDepth','poiSize','poiH','strip','textH','textScale','line1','line2', ...BOOL.filter(k => !['bOn', 'bPrint', 'shadows'].includes(k)), 'trailMode']) $(id).addEventListener('input', schedule);
 for (const id of ['poiShape', 'wptPoi', 'poiNames', 'osmMax']) $(id).addEventListener('change', save);
 
 // ---------- export ----------
