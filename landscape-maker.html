@@ -374,6 +374,7 @@
     <label class="check"><input type="checkbox" id="wRiverAreas" checked> Wide rivers as true outlines</label>
     <label class="check"><input type="checkbox" id="wFlat" checked> Flat lake surfaces</label>
     <label class="check"><input type="checkbox" id="wFlow" checked> Rivers flow downhill (cut a clean valley floor)</label>
+    <div class="hint">Smooth river levels and feathered banks are used in both the preview and exported mesh. Very narrow rivers are limited by mesh resolution.</div>
     <label class="check"><input type="checkbox" id="wWidthTag" checked> Use real river width from OSM where wider</label>
     <div class="row"><label>River width (mm)</label><input type="number" id="riverW" value="1.2" min="0.3" max="5" step="0.1"></div>
     <div class="row"><label>Stream width (mm)</label><input type="number" id="streamW" value="0.7" min="0.3" max="3" step="0.1"></div>
@@ -2212,19 +2213,73 @@ function fillRings(rings, G) {
   }
   return cells;
 }
-// elevation profile along a river: smoothed, then forced to never rise in flow direction
-function riverProfile(pts, Hs, G) {
-  const n = pts.length, raw = new Float32Array(n), sm = new Float32Array(n), out = new Float32Array(n);
-  for (let k = 0; k < n; k++) raw[k] = sampleGrid(Hs, G, pts[k][0], pts[k][1]);
-  for (let k = 0; k < n; k++) { let s = 0, c = 0; for (let j = Math.max(0, k - 3); j <= Math.min(n - 1, k + 3); j++) { s += raw[j]; c++; } sm[k] = s / c; }
-  const q = Math.max(1, Math.floor(n * 0.15)); let a = 0, b = 0;
-  for (let k = 0; k < q; k++) { a += sm[k]; b += sm[n - 1 - k]; }
-  let m = Infinity;
-  if (b <= a) for (let k = 0; k < n; k++) { m = Math.min(m, sm[k]); out[k] = m; }
-  else for (let k = n - 1; k >= 0; k--) { m = Math.min(m, sm[k]); out[k] = m; }
-  return out;
+// Smooth the sampled centerline, then fit a monotonic downhill profile using
+// isotonic regression. Unlike a running minimum, one noisy sample cannot create a permanent cliff.
+function riverProfile(pts,Hs,G) {
+  const n=pts.length,raw=new Float64Array(n),sm=new Float64Array(n),out=new Float64Array(n);
+  for(let k=0;k<n;k++)raw[k]=sampleGrid(Hs,G,pts[k][0],pts[k][1]);
+  const span=Math.max(2,Math.min(16,Math.ceil(2/Math.max(G.dx,G.dy))));
+  for(let k=0;k<n;k++){let sum=0,w=0;for(let j=Math.max(0,k-span);j<=Math.min(n-1,k+span);j++){const v=span+1-Math.abs(j-k);sum+=v*raw[j];w+=v;}sm[k]=sum/w;}
+  const q=Math.max(1,Math.floor(n*.15));let first=0,last=0;
+  for(let k=0;k<q;k++){first+=sm[k];last+=sm[n-1-k];}
+  const reverse=last>first,blocks=[];
+  for(let k=0;k<n;k++){
+    const i=reverse?n-1-k:k;
+    blocks.push({start:k,end:k,sum:sm[i],weight:1});
+    while(blocks.length>1){
+      const a=blocks[blocks.length-2],b=blocks[blocks.length-1];
+      if(a.sum/a.weight>=b.sum/b.weight)break;
+      a.end=b.end;a.sum+=b.sum;a.weight+=b.weight;blocks.pop();
+    }
+  }
+  for(const b of blocks)for(let k=b.start;k<=b.end;k++)out[k]=b.sum/b.weight;
+  // Symmetric low-pass smoothing preserves monotonicity while rounding steps in the fit.
+  const result=new Float32Array(n);
+  for(let k=0;k<n;k++){let sum=0,w=0;for(let j=-span;j<=span;j++){const v=span+1-Math.abs(j);sum+=v*out[Math.max(0,Math.min(n-1,k+j))];w+=v;}result[reverse?n-1-k:k]=sum/w;}
+  return result;
 }
-
+const smooth01=t=>{t=Math.max(0,Math.min(1,t));return t*t*(3-2*t);};
+// Signed distance to a river's centerline supplies fractional bank coverage.
+// Elevation is taken from the closest projected point, not the lowest nearby segment.
+function stampRiver(pts,radius,G,prof,river) {
+  const {nx,ny,dx,dy}=G,d=Math.max(dx,dy),feather=d*.75,bank=Math.max(1.0,d*2.5),reach=radius+bank;
+  for(let k=0;k<pts.length-1;k++){
+    const [ax,ay]=pts[k],[bx,by]=pts[k+1],ex=bx-ax,ey=by-ay,L2=ex*ex+ey*ey;
+    if(!L2)continue;
+    const c0=Math.max(0,Math.floor((Math.min(ax,bx)-reach)/dx)),c1=Math.min(nx-1,Math.ceil((Math.max(ax,bx)+reach)/dx));
+    const r0=Math.max(0,Math.floor((Math.min(ay,by)-reach)/dy)),r1=Math.min(ny-1,Math.ceil((Math.max(ay,by)+reach)/dy));
+    for(let r=r0;r<=r1;r++)for(let c=c0;c<=c1;c++){
+      const x=c*dx-ax,y=r*dy-ay,t=Math.max(0,Math.min(1,(x*ex+y*ey)/L2)),dist=Math.hypot(x-t*ex,y-t*ey);
+      if(dist>reach)continue;
+      const i=r*nx+c,edge=dist-radius,cover=smooth01((feather-edge)/(2*feather));
+      if(cover>river.cover[i])river.cover[i]=cover;
+      // Use normalized distance so the wider main channel wins over a nearby tiny stream.
+      const metric=dist/Math.max(radius,d*.5);
+      if(metric<river.dist[i]){
+        river.dist[i]=metric;river.edge[i]=edge;river.profile[i]=prof?prof[k]+t*(prof[k+1]-prof[k]):NaN;
+      }
+    }
+  }
+}
+// Smooth fallback polygon-only river elevations within the water mask. Where a
+// centerline is available, diffuse its profile across the polygon instead of sampling bank heights.
+function smoothRiverAreas(E,W,river,G){
+  const {nx,ny}=G,N=nx*ny,seed=new Uint8Array(N);
+  let a=Float32Array.from(E),b=new Float32Array(N);
+  for(let i=0;i<N;i++)if(W[i]===2&&Number.isFinite(river.profile[i])&&river.cover[i]>.25){a[i]=river.profile[i];seed[i]=1;}
+  // Local averaging rounds noisy polygon-only surfaces while preserving seeded river levels.
+  for(let pass=0;pass<8;pass++){
+    b.set(a);
+    for(let r=0;r<ny;r++)for(let c=0;c<nx;c++){
+      const i=r*nx+c;if(W[i]!==2||seed[i])continue;
+      let sum=a[i]*2,n=2;
+      for(let j=Math.max(0,r-1);j<=Math.min(ny-1,r+1);j++)for(let k=Math.max(0,c-1);k<=Math.min(nx-1,c+1);k++){const v=j*nx+k;if(v!==i&&W[v]===2){sum+=a[v];n++;}}
+      b[i]=sum/n;
+    }
+    const tmp=a;a=b;b=tmp;
+  }
+  for(let i=0;i<N;i++)if(W[i]===2)E[i]=a[i];
+}
 // Build model grid. feats = { water:{lines,areas}, trails:[{segs:[[[lat,lon]..]]}], pois:[{lat,lon,shape,name}] }
 function computeModel(p, dem, feats, pitch) {
   feats = feats || {};
@@ -2260,6 +2315,7 @@ function computeModel(p, dem, feats, pitch) {
 
   // ---- water: W 0 none, 1 river line, 2 river area, 3 lake ----
   const W = new Uint8Array(N), E = Float32Array.from(Hs);
+  const river={cover:new Float32Array(N),dist:new Float32Array(N).fill(Infinity),edge:new Float32Array(N).fill(Infinity),profile:new Float32Array(N).fill(NaN)};
   let nLakes = 0;
   const wat = feats.water;
   if (wat) {
@@ -2284,26 +2340,36 @@ function computeModel(p, dem, feats, pitch) {
         E[i] = mn;
       }
     }
-    const LM = new Uint8Array(N), RV = p.wFlow ? new Float32Array(N).fill(Infinity) : null;
+    // Centerline water and its feathered banks are generated from distance, not a binary stamp.
     for (const ln of wat.lines) {
       const stream = ln.kind === 'stream';
       if (stream ? !p.wStreams : !p.wRivers) continue;
       let w = stream ? p.streamW : p.riverW;
       if (p.wWidthTag && ln.width > 0) w = Math.max(w, ln.width / 1000 * scale);
       if (ln.pts.length < 2) continue;
-      const pts = densify(ln.pts.map(q => toMM(q[0], q[1])), d);
-      stampPolyline(pts, rad(w), G, LM, RV ? riverProfile(pts, Hs, G) : null, RV);
+      const pts = densify(ln.pts.map(q => toMM(q[0], q[1])), d*.5);
+      stampRiver(pts,Math.max(w/2,d*.6),G,p.wFlow?riverProfile(pts,Hs,G):null,river);
     }
-    const maxDrop = 1.5 / VS;
-    for (let i = 0; i < N; i++) if (LM[i] && W[i] !== 3) {
-      if (!W[i]) W[i] = 1;
-      if (RV && RV[i] < E[i]) E[i] = Math.max(RV[i], Hs[i] - maxDrop);
+    if(p.wFlow&&W.includes(2))smoothRiverAreas(E,W,river,G);
+    for(let i=0;i<N;i++)if(W[i]!==3&&river.cover[i]>.015){
+      if(!W[i])W[i]=1;
+      if(p.wFlow&&Number.isFinite(river.profile[i])&&W[i]===1)E[i]=river.profile[i];
     }
   }
   const Zc = new Float32Array(N), TR = new Float32Array(N), wTR = Math.max(p.carve - p.recess, 0.2);
-  for (let i = 0; i < N; i++) {
-    const z = zof(E[i]);
-    if (W[i]) { Zc[i] = Math.max(z - p.carve, p.base + 0.2); TR[i] = wTR; } else Zc[i] = z;
+  const bankWidth=Math.max(1.0,d*2.5), minBed=p.base+.2;
+  for(let i=0;i<N;i++){
+    const ground=zof(Hs[i]),z=zof(E[i]);
+    if(W[i]){
+      const level=Math.max(minBed+wTR,z-p.carve+wTR);
+      const coverage=W[i]===1?river.cover[i]:1;
+      // Taper the inlay at the boundary, but keep the water's top at the common river elevation.
+      TR[i]=wTR*coverage;Zc[i]=level-TR[i];
+    }else if(p.wFlow&&Number.isFinite(river.profile[i])){
+      const shore=Math.max(minBed+wTR,zof(river.profile[i])-p.carve+wTR+p.recess);
+      const blend=smooth01(Math.max(0,river.edge[i])/bankWidth);
+      Zc[i]=shore+(ground-shore)*blend;
+    }else Zc[i]=ground;
   }
 
   // ---- POIs: flat pad in the terrain + exact prism on top ----
@@ -3779,6 +3845,7 @@ const baseMat = new THREE.MeshStandardMaterial({ roughness: 0.7 });
 const poiMat = new THREE.MeshStandardMaterial({ roughness: 0.5, metalness: 0.1 }), cpoiMat = new THREE.MeshStandardMaterial({ roughness: 0.5, metalness: 0.1 });
 let labelTex = null;
 const labelMat = new THREE.MeshStandardMaterial({ roughness: 0.8 });
+const waterMat = new THREE.MeshStandardMaterial({ roughness: .48, metalness: 0, side: THREE.DoubleSide });
 
 // World-space rulers track the model through orbit, zoom and pan.
 function updateDimensions(p,m) {
@@ -4531,9 +4598,9 @@ async function rebuildPreview() {
   const m = computeModel(p, state.dem, featsFor(), pp); state.lastModel = m;
   const plan = makePlan(p, m, colorCfg(p, m));
   try { renderFilamentUsage(p,m,plan,asgIds()); } catch(e) { console.warn('filament usage estimate',e); $('sUsageList').textContent='Load terrain to estimate filament usage.'; $('sAceList').textContent='Load terrain to optimize filament placement.'; }
-  const { nx, ny, xs, ys, Zc, TU, W, TM } = m, N = nx * ny;
+  const { nx, ny, xs, ys, Zc, TR, TU, W, TM } = m, N = nx * ny;
   const pos = new Float32Array(N * 3), wat = new Float32Array(N), trl = new Float32Array(N), one = new Float32Array(N).fill(1);
-  for (let r = 0; r < ny; r++) for (let c = 0; c < nx; c++) { const i = r * nx + c; pos[i * 3] = xs[c]; pos[i * 3 + 1] = ys[r]; pos[i * 3 + 2] = TU[i]; wat[i] = W[i] && !TM[i] ? 1 : 0; trl[i] = TM[i]; }
+  for (let r = 0; r < ny; r++) for (let c = 0; c < nx; c++) { const i = r * nx + c; pos[i * 3] = xs[c]; pos[i * 3 + 1] = ys[r]; pos[i * 3 + 2] = TM[i] ? TU[i] : Zc[i]; wat[i] = 0; trl[i] = TM[i]; }
   const idx = new Uint32Array((nx - 1) * (ny - 1) * 6); let k = 0;
   for (let r = 0; r < ny - 1; r++) for (let c = 0; c < nx - 1; c++) { const a = r * nx + c; idx[k++] = a; idx[k++] = a + 1; idx[k++] = a + nx + 1; idx[k++] = a; idx[k++] = a + nx + 1; idx[k++] = a + nx; }
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(pos, 3)); g.setAttribute('water', new THREE.BufferAttribute(wat, 1)); g.setAttribute('trail', new THREE.BufferAttribute(trl, 1)); g.setAttribute('top', new THREE.BufferAttribute(one, 1)); g.setIndex(new THREE.BufferAttribute(idx, 1)); g.computeVertexNormals();
@@ -4553,6 +4620,11 @@ async function rebuildPreview() {
   for (const nm of ['water', 'trail', 'top']) gw.setAttribute(nm, new THREE.Float32BufferAttribute(z0s, 1)); gw.setAttribute('uvi', new THREE.Float32BufferAttribute(new Float32Array(z0s.length * 2), 2)); gw.computeVertexNormals();
   for (const ch of [...group.children]) { ch.geometry.dispose(); group.remove(ch); }
   group.add(new THREE.Mesh(g, terrainMat), new THREE.Mesh(gw, terrainMat));
+  // Render the exact water inlay heightfield as solid geometry, as in buildBodies/export.
+  if(TR.some(t=>t>1e-6)){
+    const top=Float32Array.from(Zc,(z,i)=>z+TR[i]),body=hfBody(Zc,top,nx,ny,xs,ys);
+    if(body){const wg=new THREE.BufferGeometry();wg.setAttribute('position',new THREE.BufferAttribute(body.V,3));wg.setIndex(new THREE.BufferAttribute(body.F,1));wg.computeVertexNormals();group.add(new THREE.Mesh(wg,waterMat));}
+  }
   for (const pr of m.prisms) {
     const b = prismBody(pr.shape, pr.X, pr.Y, pr.R, pr.z0, pr.z1);
     const gp = new THREE.BufferGeometry(); gp.setAttribute('position', new THREE.BufferAttribute(b.V, 3)); gp.setIndex(new THREE.BufferAttribute(b.F, 1));
@@ -4576,7 +4648,7 @@ async function rebuildPreview() {
     const ct = new THREE.DataTexture(cd, cw, ch); ct.colorSpace = THREE.SRGBColorSpace; ct.magFilter = ct.minFilter = THREE.NearestFilter; ct.needsUpdate = true;
     U.uCellTex.value = ct; U.uUseCell.value = 1;
   } else { U.uCellTex.value = blankTex(); U.uUseCell.value = 0; }
-  U.uBlue.value.set(filColor(A.water)); U.uTrail.value.set(filColor(A.trail));
+  U.uBlue.value.set(filColor(A.water)); waterMat.color.set(filColor(A.water)); U.uTrail.value.set(filColor(A.trail));
   U.uUseImg.value = useImg ? 1 : 0; if (useImg) U.uImg.value = state.img.tex;
   baseMat.color.set(filColor(A.base)); labelMat.color.set(filColor(labelId())); poiMat.color.set(filColor(A.poi)); cpoiMat.color.set(filColor(cpoiId()));
   // POI name labels
