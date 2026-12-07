@@ -399,7 +399,7 @@
 
   <details open id="dWater"><summary>Water (OpenStreetMap)</summary>
     <label class="check"><input type="checkbox" id="wRivers" checked> Rivers &amp; canals</label>
-    <label class="check"><input type="checkbox" id="wStreams"> Streams</label>
+    <label class="check"><input type="checkbox" id="wStreams" checked> Streams</label>
     <label class="check"><input type="checkbox" id="wLakes" checked> Lakes, ponds &amp; reservoirs</label>
     <label class="check"><input type="checkbox" id="wRiverAreas" checked> Wide rivers as true outlines</label>
     <label class="check"><input type="checkbox" id="wFlat" checked> Flat lake surfaces</label>
@@ -407,6 +407,7 @@
     <div class="hint">Smooth river levels and feathered banks are used in both the preview and exported mesh. Very narrow rivers are limited by mesh resolution.</div>
     <label class="check"><input type="checkbox" id="wWidthTag" checked> Use real river width from OSM where wider</label>
     <div class="row"><label>River width (mm)</label><input type="number" id="riverW" value="1.2" min="0.3" max="5" step="0.1"></div>
+    <div class="hint" id="streamInfo" aria-live="polite">Streams: waiting for water data.</div>
     <div class="row"><label>Stream width (mm)</label><input type="number" id="streamW" value="0.7" min="0.3" max="3" step="0.1"></div>
     <div class="row"><label>Carve depth (mm)</label><input type="number" id="carve" value="0.6" min="0.4" max="3" step="0.1"></div>
     <div class="row"><label>Water surface below shore (mm)</label><input type="number" id="recess" value="0.2" min="0" max="1.5" step="0.1"></div>
@@ -2271,7 +2272,7 @@ function riverProfile(pts,Hs,G) {
 const smooth01=t=>{t=Math.max(0,Math.min(1,t));return t*t*(3-2*t);};
 // Signed distance to a river's centerline supplies fractional bank coverage.
 // Elevation is taken from the closest projected point, not the lowest nearby segment.
-function stampRiver(pts,radius,G,prof,river) {
+function stampRiver(pts,radius,G,prof,river,stream=false) {
   const {nx,ny,dx,dy}=G,d=Math.max(dx,dy),feather=d*.75,bank=Math.max(1.0,d*2.5),reach=radius+bank;
   for(let k=0;k<pts.length-1;k++){
     const [ax,ay]=pts[k],[bx,by]=pts[k+1],ex=bx-ax,ey=by-ay,L2=ex*ex+ey*ey;
@@ -2281,7 +2282,9 @@ function stampRiver(pts,radius,G,prof,river) {
     for(let r=r0;r<=r1;r++)for(let c=c0;c<=c1;c++){
       const x=c*dx-ax,y=r*dy-ay,t=Math.max(0,Math.min(1,(x*ex+y*ey)/L2)),dist=Math.hypot(x-t*ex,y-t*ey);
       if(dist>reach)continue;
-      const i=r*nx+c,edge=dist-radius,cover=smooth01((feather-edge)/(2*feather));
+      const i=r*nx+c,edge=dist-radius;let cover=smooth01((feather-edge)/(2*feather));
+      // A sub-grid stream needs a printable core even between grid nodes.
+      if(stream&&dist<=Math.hypot(dx,dy)*.5)cover=Math.max(cover,.75);
       if(cover>river.cover[i])river.cover[i]=cover;
       // Use normalized distance so the wider main channel wins over a nearby tiny stream.
       const metric=dist/Math.max(radius,d*.5);
@@ -2528,7 +2531,7 @@ function computeModel(p, dem, feats, pitch) {
       if (p.wWidthTag && ln.width > 0) w = Math.max(w, ln.width / 1000 * scale);
       if (ln.pts.length < 2) continue;
       const pts = densify(ln.pts.map(q => toMM(q[0], q[1])), d*.5);
-      stampRiver(pts,Math.max(w/2,d*.6),G,p.wFlow?riverProfile(pts,Hs,G):null,river);
+      stampRiver(pts,Math.max(w/2,d*.6),G,p.wFlow?riverProfile(pts,Hs,G):null,river,stream);
     }
     if(p.wFlow&&W.includes(2))smoothRiverAreas(E,W,river,G);
     for(let i=0;i<N;i++)if(W[i]!==3&&river.cover[i]>.015){
@@ -3898,25 +3901,39 @@ function parseWater(elements) {
   }
   return {lines,areas};
 }
+// Keep independent river, stream and area results, including partial successes.
+function combineWaterGroups(groups){
+  const valid=k=>Array.isArray(groups[k]);
+  const out=parseWater(['rivers','streams','areas'].flatMap(k=>groups[k]||[]));
+  return {...out,groups,linesOK:valid('rivers')&&valid('streams'),riversOK:valid('rivers'),streamsOK:valid('streams'),areasOK:valid('areas'),partial:!['rivers','streams','areas'].every(valid)};
+}
 async function loadWater(p,force=false){
-  const bb=bboxStr(p,0.01);
-  if(!force&&waterCache.has(bb))return waterCache.get(bb);
+  const bb=bboxStr(p,0.01),old=waterCache.get(bb);
+  if(!force&&old&&!old.partial)return old;
   if(waterPending.has(bb))return waterPending.get(bb);
   const pr=(async()=>{
-    const lq=`way["waterway"~"^(river|canal|stream)$"](${bb});`;
-    const aq=`way["waterway"="riverbank"](${bb});way["natural"="water"](${bb});way["landuse"="reservoir"](${bb});relation["natural"="water"](${bb});relation["landuse"="reservoir"](${bb});relation["waterway"="riverbank"](${bb});`;
+    const queries={
+      rivers:`way["waterway"~"^(river|canal)$"](${bb});`,
+      streams:`way["waterway"="stream"](${bb});`,
+      areas:`way["waterway"="riverbank"](${bb});way["natural"="water"](${bb});way["landuse"="reservoir"](${bb});relation["natural"="water"](${bb});relation["landuse"="reservoir"](${bb});relation["waterway"="riverbank"](${bb});`
+    };
+    const groups={...(old?.groups||{})},failed=[];
     const query=q=>`[out:json][timeout:35];(${q});out geom;`;
-    let elements=[],partial=false,linesOK=true,areasOK=true;
-    try{elements=(await overpass(query(lq+aq),40000,true)).elements;}
-    catch(e){
-      const results=[];
-      for(const q of [lq,aq]){try{results.push((await overpass(query(q),40000,true)).elements);}catch(err){results.push(null);}}
-      linesOK=results[0]!==null;areasOK=results[1]!==null;
-      if(!linesOK&&!areasOK)throw e;
-      partial=!linesOK||!areasOK;elements=results.flatMap(x=>x||[]);
+    // Fetch missing groups first, so a failed area query cannot erase streams.
+    for(const k of ['streams','rivers','areas']){
+      if(!force&&Array.isArray(groups[k]))continue;
+      try{
+        const result=(await overpass(query(queries[k]),40000,true)).elements;
+        // An empty response after a previously successful nonempty one is
+        // suspicious; retain the earlier same-area data and flag it for retry.
+        if(!result.length&&groups[k]?.length){failed.push(k);continue;}
+        groups[k]=result;
+      }catch(e){failed.push(k);}
     }
-    const out={...parseWater(elements),partial,linesOK,areasOK};
-    if(!partial){waterCache.set(bb,out);if(waterCache.size>16)waterCache.delete(waterCache.keys().next().value);}
+    const out=combineWaterGroups(groups);
+    out.failed=failed;out.partial=out.partial||failed.length>0;
+    if(!['rivers','streams','areas'].some(k=>Array.isArray(groups[k])))throw new Error('All water requests failed');
+    waterCache.set(bb,out);if(waterCache.size>16)waterCache.delete(waterCache.keys().next().value);
     return out;
   })();
   waterPending.set(bb,pr);
@@ -4906,21 +4923,21 @@ async function rebuildPreview() {
 // ---------- loading ----------
 let loadSeq=0,waterSeq=0,waterAreaKey=null;
 function waterKey(p){return bboxStr(p,0.01);}
+function updateStreamInfo(){const el=$('streamInfo'),water=state.water;if(!$('wStreams').checked){el.textContent='Streams are disabled. Enable Streams to show them.';return;}if(!water){el.textContent='Streams: waiting for water data. Use Reload water only if loading failed.';return;}const n=water.lines.filter(l=>l.kind==='stream').length;el.textContent=water.streamsOK?n+' stream segments loaded'+(water.failed?.includes('streams')?' (cached; refresh failed).':'.'):'Stream data not loaded. Use Reload water only.';}
+$('wStreams').addEventListener('change',updateStreamInfo);
 async function updateWaterOnly(p,areaSeq,pending=null){
   const wseq=++waterSeq,key=waterKey(p),box=$('waterStatus'),btn=$('retryWater');
   btn.disabled=true;box.textContent='Loading rivers and lakes…';
   try{
     let water=await (pending||loadWater(p,true));
     if(wseq!==waterSeq||areaSeq!==loadSeq||key!==waterAreaKey||key!==waterKey(params()))return;
-    if(state.water&&water.partial){
-      const old=state.water;
-      water={...water,lines:water.linesOK?water.lines:old.lines,areas:water.areasOK?water.areas:old.areas,linesOK:water.linesOK||old.linesOK,areasOK:water.areasOK||old.areasOK};
-      water.partial=!water.linesOK||!water.areasOK;
-    }
+    // loadWater already preserves successful groups for this exact bounding box.
     state.water=water;
-    box.textContent=(water.partial?'Partial water data: ':'Water loaded: ')+water.lines.length+' river/stream segments, '+water.areas.length+' water areas.'+(water.partial?' Retry to load missing data.':'');
+    const streams=water.lines.filter(l=>l.kind==='stream').length;
+    box.textContent=(water.partial?'Partial water data: ':'Water loaded: ')+(water.lines.length-streams)+' river segments, '+streams+' stream segments, '+water.areas.length+' water areas.'+(water.partial?' Retry missing or stale data: '+(water.failed||[]).join(', ')+'.':'');
+    updateStreamInfo();
     await rebuildPreview();
-  }catch(e){if(wseq===waterSeq&&areaSeq===loadSeq)box.textContent='Water data unavailable. Retry without reloading terrain.';}
+  }catch(e){if(wseq===waterSeq&&areaSeq===loadSeq){box.textContent='Water data unavailable. Retry without reloading terrain.';updateStreamInfo();}}
   finally{if(wseq===waterSeq&&areaSeq===loadSeq)btn.disabled=false;}
 }
 $('retryWater').addEventListener('click',()=>{if(state.dem&&waterAreaKey===waterKey(params()))updateWaterOnly(params(),loadSeq);});
@@ -4934,7 +4951,7 @@ async function loadArea() {
     const dem=await loadDEM(p);
     if (seq !== loadSeq) return;
     if (state.img && state.img.tex) state.img.tex.dispose();
-    state.dem = dem; state.water = null; state.img = null; state.fitted = false; waterAreaKey=waterKey(p);
+    state.dem = dem; waterAreaKey=waterKey(p); state.water=waterCache.get(waterAreaKey)||null; state.img=null;state.fitted=false;updateStreamInfo();
     $('sAceList').textContent='Load terrain to optimize filament placement.';
     setStatus('Terrain loaded.');
     await rebuildPreview();
