@@ -293,6 +293,21 @@
     <div class="row"><label>Smoothing</label><div class="rng"><input type="range" id="smooth" min="0" max="6" step="1" value="1"><output></output></div></div>
   </details>
 
+  <details open id="dPeak"><summary>Smart peak emphasis</summary>
+    <label class="check"><input type="checkbox" id="peakSmart"> Enable smart peak emphasis</label>
+    <div id="peakControls" class="hide">
+      <div class="row"><label>Search area (% of map center)</label><div class="rng"><input type="range" id="peakSearch" min="10" max="80" step="5" value="40"><output></output></div></div>
+      <div class="row"><label>Peak boost (%)</label><div class="rng"><input type="range" id="peakBoost" min="0" max="50" step="1" value="10"><output></output></div></div>
+      <div class="row"><label>Surrounding reduction (%)</label><div class="rng"><input type="range" id="peakDrop" min="0" max="30" step="1" value="6"><output></output></div></div>
+      <div class="row"><label>Falloff radius (% of smaller map side)</label><div class="rng"><input type="range" id="peakRadius" min="10" max="80" step="5" value="35"><output></output></div></div>
+      <label class="check"><input type="checkbox" id="peakBorder" checked> Preserve border</label>
+      <label class="check"><input type="checkbox" id="peakMarker" checked> Show focus peak in preview</label>
+      <button type="button" class="sec" id="peakReset">Reset peak settings</button>
+      <div id="peakInfo" class="hint" aria-live="polite">Load terrain to find the focus peak.</div>
+      <div class="hint">Boost and reduction are percentages of the original elevation range, before Z-height scaling. The border setting preserves edge elevations before normalization.</div>
+    </div>
+  </details>
+
   <details open id="dBld"><summary>Buildings</summary>
     <label class="check"><input type="checkbox" id="bOn" checked> 3D buildings from OpenStreetMap</label>
     <div class="row"><label>Height scale<small>1 = real proportions</small></label><div class="rng"><input type="range" id="bex" min="0.5" max="5" step="0.1" value="1"><output></output></div></div>
@@ -508,7 +523,7 @@ window.FS = (() => {
     'Center (lat, lon) — paste from Google Maps, or click the map': 'Mittelpunkt (Breite, Länge) – aus Google Maps einfügen oder in die Karte klicken',
     'Center (lat, lon) — or click the map': 'Mittelpunkt (Breite, Länge) – oder in die Karte klicken',
     'Area width': 'Gebietsbreite', 'Area width (m)': 'Gebietsbreite (m)', 'km of real terrain across the print': 'km echtes Gelände über die Druckbreite', 'real distance across the print': 'echte Strecke über die Druckbreite',
-    'Load terrain': 'Gelände laden', 'Load area': 'Gebiet laden', 'Print size': 'Druckgröße', 'Exact Z height (mm)': 'Exakte Z-Höhe (mm)', 'Terrain Z height (mm)': 'Gelände-Z-Höhe (mm)', 'Lock terrain Z height': 'Gelände-Z-Höhe fixieren', 'Reload water only': 'Nur Wasser neu laden', 'Water not loaded yet.': 'Wasser noch nicht geladen.', 'Loading rivers and lakes…': 'Flüsse und Seen werden geladen…', 'Water data unavailable. Retry without reloading terrain.': 'Wasserdaten nicht verfügbar. Erneut versuchen, ohne das Gelände neu zu laden.', 'Map width (mm)': 'Kartenbreite (mm)', 'Map depth (mm)': 'Kartentiefe (mm)', 'Finished width (mm)': 'Gesamtbreite (mm)', 'Finished depth (mm)': 'Gesamttiefe (mm)', 'Includes the label strip': 'Inklusive Beschriftungsleiste', 'Included in finished depth; 0 = no label': 'In Gesamttiefe enthalten; 0 = keine Beschriftung',
+    'Load terrain': 'Gelände laden', 'Load area': 'Gebiet laden', 'Print size': 'Druckgröße', 'Smart peak emphasis': 'Intelligente Gipfelbetonung', 'Enable smart peak emphasis': 'Intelligente Gipfelbetonung aktivieren', 'Search area (% of map center)': 'Suchbereich (% der Kartenmitte)', 'Peak boost (%)': 'Gipfel anheben (%)', 'Surrounding reduction (%)': 'Umgebung absenken (%)', 'Falloff radius (% of smaller map side)': 'Einflussradius (% der kürzeren Kartenseite)', 'Preserve border': 'Rand erhalten', 'Show focus peak in preview': 'Fokusgipfel in Vorschau anzeigen', 'Reset peak settings': 'Gipfeleinstellungen zurücksetzen', 'Load terrain to find the focus peak.': 'Gelände laden, um den Fokusgipfel zu finden.', 'Focus peak': 'Fokusgipfel', 'No distinct central peak found; try a larger search area.': 'Kein deutlicher zentraler Gipfel gefunden; Suchbereich vergrößern.', 'Boost and reduction are percentages of the original elevation range, before Z-height scaling. The border setting preserves edge elevations before normalization.': 'Anhebung und Absenkung beziehen sich auf den ursprünglichen Höhenunterschied vor der Z-Skalierung. Die Randoption erhält die Randhöhen vor der Normalisierung.', 'Exact Z height (mm)': 'Exakte Z-Höhe (mm)', 'Terrain Z height (mm)': 'Gelände-Z-Höhe (mm)', 'Lock terrain Z height': 'Gelände-Z-Höhe fixieren', 'Reload water only': 'Nur Wasser neu laden', 'Water not loaded yet.': 'Wasser noch nicht geladen.', 'Loading rivers and lakes…': 'Flüsse und Seen werden geladen…', 'Water data unavailable. Retry without reloading terrain.': 'Wasserdaten nicht verfügbar. Erneut versuchen, ohne das Gelände neu zu laden.', 'Map width (mm)': 'Kartenbreite (mm)', 'Map depth (mm)': 'Kartentiefe (mm)', 'Finished width (mm)': 'Gesamtbreite (mm)', 'Finished depth (mm)': 'Gesamttiefe (mm)', 'Includes the label strip': 'Inklusive Beschriftungsleiste', 'Included in finished depth; 0 = no label': 'In Gesamttiefe enthalten; 0 = keine Beschriftung',
     'Bed size (mm)': 'Druckbett (mm)', 'used to center the model': 'zum Zentrieren des Modells', 'Mesh resolution (mm)': 'Netzauflösung (mm)', 'smaller = finer, bigger file': 'kleiner = feiner, größere Datei',
     'ground detail: roads, trees, roofs. Smaller = finer, bigger file': 'Detail am Boden: Straßen, Bäume, Dächer. Kleiner = feiner, größere Datei',
     'Relief': 'Relief', 'Vertical exaggeration': 'Überhöhung', 'Base thickness (mm)': 'Sockeldicke (mm)', 'Min. terrain above base (mm)': 'Min. Gelände über Sockel (mm)', 'Smoothing': 'Glättung',
@@ -2280,6 +2295,64 @@ function smoothRiverAreas(E,W,river,G){
   }
   for(let i=0;i<N;i++)if(W[i]===2)E[i]=a[i];
 }
+// Visual terrain modifier: choose a prominent central summit on a smoothed
+// heightfield, then apply broad, continuously differentiable elevation offsets.
+function applySmartPeakEmphasis(Hs,nx,ny,xs,ys,p) {
+  if(!p.peakSmart)return {H:Hs,peak:null};
+  const w=xs[nx-1]-xs[0],h=ys[ny-1]-ys[0],side=Math.min(w,h);
+  if(nx<3||ny<3||!(side>0))return {H:Hs,peak:null};
+  let lo=Infinity,hi=-Infinity;
+  for(const z of Hs){lo=Math.min(lo,z);hi=Math.max(hi,z);}
+  const range=hi-lo;
+  if(!Number.isFinite(range)||range<1e-5)return {H:Hs,peak:null};
+  const G={nx,ny,dx:w/(nx-1),dy:h/(ny-1)},cx=w/2,cy=h/2;
+  const search=Math.max(.10,Math.min(.80,p.peakSearch/100)),hw=w*search/2,hh=h*search/2;
+  const sampleR=Math.max(side*.045,Math.max(G.dx,G.dy)*2);
+  const c0=Math.max(1,Math.ceil((cx-hw)/G.dx)),c1=Math.min(nx-2,Math.floor((cx+hw)/G.dx));
+  const r0=Math.max(1,Math.ceil((cy-hh)/G.dy)),r1=Math.min(ny-2,Math.floor((cy+hh)/G.dy));
+  let best=-1,score=-Infinity,fallback=-1,fbScore=-Infinity;
+  for(let r=r0;r<=r1;r++)for(let c=c0;c<=c1;c++){
+    const i=r*nx+c,z=Hs[i],x=xs[c],y=ys[r];
+    const center=1-Math.min(1,Math.hypot((x-cx)/hw,(y-cy)/hh)/Math.SQRT2);
+    // Fallback for a broad ridge or a summit just outside the search rectangle.
+    const fs=z+range*.22*center;
+    if(fs>fbScore){fbScore=fs;fallback=i;}
+    let summit=true,strict=false;
+    for(let dr=-1;dr<=1;dr++)for(let dc=-1;dc<=1;dc++){
+      if(!dr&&!dc)continue;
+      const nz=Hs[(r+dr)*nx+c+dc];
+      if(nz>z+1e-5)summit=false;
+      if(nz<z-1e-5)strict=true;
+    }
+    if(!summit||!strict)continue;
+    let ring=0;
+    for(let a=0;a<8;a++){const ang=a*Math.PI/4;ring+=sampleGrid(Hs,G,x+sampleR*Math.cos(ang),y+sampleR*Math.sin(ang));}
+    const prominence=Math.max(0,z-ring/8);
+    const q=z+prominence*1.8+range*.22*center;
+    if(q>score){best=i;score=q;}
+  }
+  const ridgeFallback=best<0;
+  if(best<0)best=fallback;
+  if(best<0)return {H:Hs,peak:null};
+  const pr=Math.floor(best/nx),pc=best%nx,px=xs[pc],py=ys[pr];
+  const boost=range*Math.max(0,Math.min(.50,p.peakBoost/100)),drop=range*Math.max(0,Math.min(.30,p.peakDrop/100));
+  const radius=Math.max(Math.max(G.dx,G.dy),side*Math.max(.10,Math.min(.80,p.peakRadius/100)));
+  const out=Float32Array.from(Hs);
+  for(let r=0;r<ny;r++)for(let c=0;c<nx;c++){
+    const i=r*nx+c,x=xs[c],y=ys[r],d=Math.hypot(x-px,y-py);
+    const core=1-smooth01(d/radius);
+    // Start suppression outside the immediate summit, peak around one radius,
+    // taper farther away; preferentially lower high ridges rather than valleys.
+    const ring=smooth01((d-radius*.25)/(radius*.65))*(1-smooth01((d-radius)/(radius*1.2)));
+    const high=smooth01((Hs[i]-lo)/range);
+    const edge=p.peakBorder?smooth01(Math.min(x,w-x,y,h-y)/(side*.12)):1;
+    out[i]=Hs[i]+edge*(boost*core-drop*ring*high);
+  }
+  let competitor=-Infinity;
+  for(let r=0;r<ny;r++)for(let c=0;c<nx;c++)if(Math.hypot(xs[c]-px,ys[r]-py)>=radius*.65)competitor=Math.max(competitor,out[r*nx+c]);
+  return {H:out,peak:{i:best,x:px,y:py,original:Hs[best],modified:out[best],ridgeFallback,competitor:Number.isFinite(competitor)?competitor:null}};
+}
+
 // Build model grid. feats = { water:{lines,areas}, trails:[{segs:[[[lat,lon]..]]}], pois:[{lat,lon,shape,name}] }
 function computeModel(p, dem, feats, pitch) {
   feats = feats || {};
@@ -2305,7 +2378,7 @@ function computeModel(p, dem, feats, pitch) {
     }
     const t = A; A = B; B = t === H ? new Float32Array(N) : t;
   }
-  const Hs = A;
+  const peakFx=applySmartPeakEmphasis(A,nx,ny,xs,ys,p), Hs=peakFx.H;
   let hmin = Infinity, hmax = -Infinity;
   for (let i = 0; i < N; i++) { if (Hs[i] < hmin) hmin = Hs[i]; if (Hs[i] > hmax) hmax = Hs[i]; }
   const z0 = p.base + p.floor, VS = terrainVerticalScale(p, scale, hmin, hmax);
@@ -2411,7 +2484,7 @@ function computeModel(p, dem, feats, pitch) {
     }
   let zmax = 0; for (let i = 0; i < N; i++) zmax = Math.max(zmax, TU[i]);
   for (const pr of prisms) zmax = Math.max(zmax, pr.z1);
-  return { nx, ny, dx, dy, xs, ys, Hs, Zc, TR, W, TM, TL, TU, prisms, poiSkipped, nLakes, hmin, hmax, sheets, zmax, scale, areaKmY, zof };
+  return { nx, ny, dx, dy, xs, ys, Hs, Zc, TR, W, TM, TL, TU, prisms, poiSkipped, nLakes, hmin, hmax, sheets, zmax, scale, areaKmY, zof, heroPeak:peakFx.peak };
 }
 
 // Closed shell between two heightfields L<=U; zero-thickness vertices merged
@@ -2917,8 +2990,8 @@ const busy = (on, t) => { $('busy').classList.toggle('on', on); if (t) $('busy')
 const nextFrame = () => new Promise(r => requestAnimationFrame(() => setTimeout(r, 0)));
 
 // ---------- params ----------
-const NUM = ['radiusKm','bex','defH','roofPitch','roofMaxW','minBld','printW','printD','bed','pitch','vex','base','floor','smooth','interval','firstContour','sheetLayers','layer','riverW','streamW','carve','recess','minLake','trailW','trailH','trailDepth','poiSize','poiH','poiCenterSize','poiCenterH','osmMax','strip','textH','textScale'];
-const BOOL = ['bOn','bPrint','shadows','wRivers','wStreams','wLakes','wRiverAreas','wFlat','wFlow','wWidthTag'];
+const NUM = ['radiusKm','bex','defH','roofPitch','roofMaxW','minBld','printW','printD','bed','pitch','vex','base','floor','smooth','interval','firstContour','sheetLayers','layer','riverW','streamW','carve','recess','minLake','trailW','trailH','trailDepth','poiSize','poiH','poiCenterSize','poiCenterH','osmMax','strip','textH','textScale','peakSearch','peakBoost','peakDrop','peakRadius'];
+const BOOL = ['bOn','bPrint','shadows','wRivers','wStreams','wLakes','wRiverAreas','wFlat','wFlow','wWidthTag','peakSmart','peakBorder','peakMarker'];
 const SAVE = [...NUM, ...BOOL, 'zTarget','zLock','showDims','bMode','roofCol','addrLabel','coords','line1','line2','trailMode','poiShape','wptPoi','poiNames','poiCenter','poiCenterShape','poiCenterName','addr','fillBed'];
 let line2Auto = true;
 // shadows cost a lot on phones: off there unless switched on before
@@ -2963,7 +3036,7 @@ if (line2Auto || !$('line2').value) { line2Auto = true; updateLine2(); }
 
 for (const el of document.querySelectorAll('.rng')) {
   const r = el.querySelector('input'), o = el.querySelector('output');
-  const f = () => o.textContent = (+r.value).toFixed(r.step < 1 ? (r.step < 0.1 ? 2 : 1) : 0) + (r.id === 'vex' || r.id === 'bex' ? '×' : r.id === 'zTarget' ? ' mm' : r.id === 'sHue' || r.id === 'roofPitch' ? '°' : r.id === 'sCon' || r.id === 'shade' ? '%' : '');
+  const f = () => o.textContent = (+r.value).toFixed(r.step < 1 ? (r.step < 0.1 ? 2 : 1) : 0) + (r.id === 'vex' || r.id === 'bex' ? '×' : r.id === 'zTarget' ? ' mm' : r.id === 'sHue' || r.id === 'roofPitch' ? '°' : r.id === 'sCon' || r.id === 'shade' || r.id.startsWith('peak') ? '%' : '');
   r._fmt = f; r.addEventListener('input', f); f();
 }
 function trailRows() { const inl = $('trailMode').value === 'inlay'; $('rowTrailH').classList.toggle('hide', inl); $('rowTrailD').classList.toggle('hide', !inl); }
@@ -3902,7 +3975,7 @@ let poiLabels = []; const tmpV = new THREE.Vector3();
     if(vis) lb.el.style.transform=`translate(${(tmpV.x+1)/2*W}px, ${(1-tmpV.y)/2*H}px) translate(-50%,-50%)`;
   }
   for (const lb of poiLabels) {
-    tmpV.copy(lb.v).project(camera); const vis = show && tmpV.z < 1;
+    tmpV.copy(lb.v).project(camera); const vis = (lb.focus ? $('peakMarker').checked : show) && tmpV.z >= -1 && tmpV.z < 1;
     lb.el.style.display = vis ? '' : 'none';
     if (vis) lb.el.style.transform = `translate(${(tmpV.x + 1) / 2 * W}px, ${(1 - tmpV.y) / 2 * H}px) translate(-50%, -130%)`;
   }
@@ -4014,7 +4087,7 @@ let EXPERT = false; try { EXPERT = localStorage.getItem('landscapeMakerExpert') 
 function applyExpert() {
   $('expert').checked = EXPERT; $('simple').classList.toggle('hide', EXPERT);
   if (EXPERT) $('rowRealContours').after($('sTune')); else $('sOpts').before($('sTune'));
-  for (const d of document.querySelectorAll('aside details')) d.classList.toggle('hide', !EXPERT && !['dLabel', 'dPoi', 'dTrails', 'dPrint', 'dBld', 'dWater'].includes(d.id));
+  for (const d of document.querySelectorAll('aside details')) d.classList.toggle('hide', !EXPERT && !['dLabel', 'dPoi', 'dTrails', 'dPrint', 'dBld', 'dWater', 'dPeak'].includes(d.id));
   if (!EXPERT) { queueSuggestions(true); if (state.dem) schedule(); }
 }
 $('expert').addEventListener('change', () => { EXPERT = $('expert').checked; try { localStorage.setItem('landscapeMakerExpert', EXPERT ? '1' : '0'); } catch (e) {} applyExpert(); });
@@ -4152,7 +4225,7 @@ function renderSuggestions() {
   if (EXPERT) return;
   const box = $('sOpts');
   if (!state.dem) { box.innerHTML = ''; $('sHint').classList.remove('hide'); return; }
-  const p = params(), key = JSON.stringify([p.lat, p.lon, p.areaKm, p.printW, p.printD, p.vex, p.zLock, p.zTarget, p.smooth, !!state.water, state.img && state.img.key, COL.simple, FEAT.trails.length]);
+  const p = params(), key = JSON.stringify([p.lat, p.lon, p.areaKm, p.printW, p.printD, p.vex, p.zLock, p.zTarget, p.smooth, p.peakSmart,p.peakSearch,p.peakBoost,p.peakDrop,p.peakRadius,p.peakBorder, !!state.water, state.img && state.img.key, COL.simple, FEAT.trails.length]);
   if (key === sugKey) return; sugKey = key;
   $('sHint').classList.add('hide');
   const m = computeModel(p, state.dem, featsFor(), Math.max(p.printW / 110, p.pitch));
@@ -4655,6 +4728,8 @@ async function rebuildPreview() {
   labelsEl.innerHTML = '';
   poiLabels = m.prisms.filter(pr => pr.name).map(pr => { const el = mk('div', { className: 'plabel', textContent: pr.name }); labelsEl.append(el); return { el, v: new THREE.Vector3(pr.X, pr.Y, pr.z1 + 0.5) }; });
 
+  updatePeakInfo(m,p);
+  if(m.heroPeak){const hp=m.heroPeak,el=mk('div',{className:'plabel',textContent:'◆ Focus peak'});el.style.color='#f6c21c';el.style.borderColor='#f6c21c';labelsEl.append(el);poiLabels.push({el,focus:true,v:new THREE.Vector3(hp.x,hp.y,m.TU[hp.i]+.8)});}
   const bh = p.bed / 2, cx = p.printW / 2, cy = (p.printD - p.strip) / 2;
   bedLine.geometry.setFromPoints([new THREE.Vector3(cx - bh, cy - bh, 0), new THREE.Vector3(cx + bh, cy - bh, 0), new THREE.Vector3(cx + bh, cy + bh, 0), new THREE.Vector3(cx - bh, cy + bh, 0)]);
   const dims=updateDimensions(p,m); syncZControl(p,m);
@@ -4677,7 +4752,7 @@ async function rebuildPreview() {
   const modeTxt = ({ four: `${PAL().fils.length} colors · `, multi: 'more colors · ', fs: 'Full Spectrum · ' }[COL.mode]) + (imode() === 'real' && !state.img ? 'satellite (imagery loading…)' : { contour: 'contour lines', bands: COL.mode === 'four' ? 'elevation bands' : 'elevation gradient', real: 'satellite colors' }[imode()]) + (state.virt.length ? ` · ${state.virt.length} mix colors` : '');
   if (!EXPERT) queueSuggestions(false);
   $('hud').innerHTML = `<b>${p.printW.toFixed(0)} × ${(p.printD + p.strip).toFixed(0)} × ${dims.modelZ.toFixed(1)} mm</b>${fits ? '' : ' <span style="color:#ff7a6b">larger than bed</span>'}<br>` +
-    `Elevation ${m.hmin.toFixed(0)}–${m.hmax.toFixed(0)} m · scale 1:${Math.round(1e6 / m.scale).toLocaleString('de-AT')}<br>` +
+    `${p.peakSmart?'Modified elevation':'Elevation'} ${m.hmin.toFixed(0)}–${m.hmax.toFixed(0)} m · scale 1:${Math.round(1e6 / m.scale).toLocaleString('de-AT')}<br>` +
     `Bed ${p.bed.toFixed(0)} × ${p.bed.toFixed(0)} mm · ${fits ? 'Clearance per side: X '+dims.clearX.toFixed(1)+' / Y '+dims.clearY.toFixed(1)+' mm' : 'Footprint exceeds bed'}<br>` +
     `Terrain Z ${dims.z.toFixed(1)} mm · relief ${dims.relief.toFixed(1)} mm (excl. buildings)<br>` +
     `${modeTxt} · ${used.size} filaments on ${tools.length} tools (${tools.map(t => 'T' + t).join(' ')})<br>` +
@@ -4736,6 +4811,17 @@ $('fetchBtn').addEventListener('click', () => { const q = $('addr').value.trim()
 for (const id of ['coords', 'radiusKm', 'printW', 'printD', 'strip']) $(id).addEventListener('change', onLocationChange);
 for (const id of ['printW','printD','strip']) $(id).addEventListener('input',updateFootprintInfo);
 updateFootprintInfo();
+function updatePeakInfo(m,p){
+  const box=$('peakInfo');
+  if(!m){box.textContent='Load terrain to find the focus peak.';return;}
+  if(!m.heroPeak){box.textContent='No distinct central peak found; try a larger search area.';return;}
+  const hp=m.heroPeak,delta=hp.modified-hp.original,z=m.TU[hp.i];
+  box.textContent='Focus peak: '+hp.original.toFixed(0)+' m original, '+(delta>=0?'+':'')+delta.toFixed(0)+' m emphasis · '+z.toFixed(1)+' mm print height'+(hp.ridgeFallback?' · central ridge fallback':'')+(hp.competitor!==null&&hp.competitor>hp.modified?' · a surrounding peak is still higher; increase boost or reduction, or reduce radius.':'');
+}
+function peakControls(){ $('peakControls').classList.toggle('hide',!$('peakSmart').checked); }
+$('peakSmart').addEventListener('change',peakControls);peakControls();
+for(const id of ['peakSearch','peakBoost','peakDrop','peakRadius'])$(id).addEventListener('input',schedule);
+$('peakReset').addEventListener('click',()=>{for(const [id,v] of [['peakSearch',40],['peakBoost',10],['peakDrop',6],['peakRadius',35]]){$(id).value=v;$(id)._fmt();}$('peakBorder').checked=true;$('peakMarker').checked=true;schedule();});
 let pvTimer;
 function schedule() { save(); clearTimeout(pvTimer); pvTimer = setTimeout(() => rebuildPreview().catch(e => { console.error(e); setStatus(e.message, true); }), 150); }
 $('zTarget').addEventListener('input',()=>{ $('zExact').value=$('zTarget').value; $('zLock').checked=true; schedule(); });
