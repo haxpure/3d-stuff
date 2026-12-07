@@ -404,7 +404,7 @@
     <label class="check"><input type="checkbox" id="wRiverAreas" checked> Wide rivers as true outlines</label>
     <label class="check"><input type="checkbox" id="wFlat" checked> Flat lake surfaces</label>
     <label class="check"><input type="checkbox" id="wFlow" checked> Rivers flow downhill (cut a clean valley floor)</label>
-    <div class="hint">Smooth river levels and feathered banks are used in both the preview and exported mesh. Very narrow rivers are limited by mesh resolution.</div>
+    <div class="hint">Smooth river levels and leveled water-to-land mesh boundaries are used in both the preview and export. Very narrow rivers and shoreline outlines remain limited by mesh resolution.</div>
     <label class="check"><input type="checkbox" id="wWidthTag" checked> Use real river width from OSM where wider</label>
     <div class="row"><label>River width (mm)</label><input type="number" id="riverW" value="1.2" min="0.3" max="5" step="0.1"></div>
     <div class="hint" id="streamInfo" aria-live="polite">Streams: waiting for water data.</div>
@@ -2294,12 +2294,44 @@ function stampRiver(pts,radius,G,prof,river,stream=false) {
     }
   }
 }
+// The water shell includes entire triangles adjacent to wet vertices.
+// Flatten shared zero-thickness boundary vertices to the adjacent water level
+// instead of allowing blue triangles to climb the surrounding hillside.
+function levelWaterBoundary(Zc,TR,W,G){
+  const {nx,ny,dx,dy}=G,N=nx*ny;
+  if(!W.some(Boolean))return;
+  const collar=new Float32Array(N).fill(NaN);
+  const neighbors=[[-1,0],[1,0],[0,-1],[0,1],[-1,-1],[1,1]];
+  for(let r=0;r<ny;r++)for(let c=0;c<nx;c++){
+    const i=r*nx+c;if(TR[i]>1e-6)continue;
+    let sum=0,weight=0;
+    for(const [dc,dr] of neighbors){
+      const x=c+dc,y=r+dr;if(x<0||x>=nx||y<0||y>=ny)continue;
+      const j=y*nx+x;if(TR[j]<=1e-6)continue;
+      const w=1/Math.hypot(dc*dx,dr*dy);sum+=(Zc[j]+TR[j])*w;weight+=w;
+    }
+    if(weight)collar[i]=sum/weight;
+  }
+  // Soften the first dry ring without expanding the blue material.
+  for(let r=0;r<ny;r++)for(let c=0;c<nx;c++){
+    const i=r*nx+c;if(TR[i]>1e-6||Number.isFinite(collar[i]))continue;
+    let sum=0,weight=0;
+    for(const [dc,dr] of neighbors){
+      const x=c+dc,y=r+dr;if(x<0||x>=nx||y<0||y>=ny)continue;
+      const j=y*nx+x;if(!Number.isFinite(collar[j]))continue;
+      const w=1/Math.hypot(dc*dx,dr*dy);sum+=collar[j]*w;weight+=w;
+    }
+    if(weight){const level=sum/weight;Zc[i]=Math.min(Zc[i],level+(Zc[i]-level)*.65);}
+  }
+  for(let i=0;i<N;i++)if(Number.isFinite(collar[i]))Zc[i]=collar[i];
+}
+
 // Smooth fallback polygon-only river elevations within the water mask. Where a
 // centerline is available, diffuse its profile across the polygon instead of sampling bank heights.
 function smoothRiverAreas(E,W,river,G){
   const {nx,ny}=G,N=nx*ny,seed=new Uint8Array(N);
   let a=Float32Array.from(E),b=new Float32Array(N);
-  for(let i=0;i<N;i++)if(W[i]===2&&Number.isFinite(river.profile[i])&&river.cover[i]>.25){a[i]=river.profile[i];seed[i]=1;}
+  for(let i=0;i<N;i++)if(W[i]===2&&Number.isFinite(river.profile[i])){a[i]=river.profile[i];seed[i]=1;}
   // Local averaging rounds noisy polygon-only surfaces while preserving seeded river levels.
   for(let pass=0;pass<8;pass++){
     b.set(a);
@@ -2554,6 +2586,8 @@ function computeModel(p, dem, feats, pitch) {
       Zc[i]=shore+(ground-shore)*blend;
     }else Zc[i]=ground;
   }
+
+  if(p.wFlow||p.wFlat)levelWaterBoundary(Zc,TR,W,G);
 
   // ---- POIs: flat pad in the terrain + exact prism on top ----
   const prisms = [], pads = []; let poiSkipped = 0;
