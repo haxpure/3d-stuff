@@ -458,7 +458,7 @@
   <div class="row hide" id="rowTplFile"><label>Slicer template (.3mf)<small>a project saved in your Orca: printer, process, filaments and mixed-color slots</small></label><div style="display:grid;grid-template-columns:1fr auto;gap:6px"><input type="file" id="tplFile" accept=".3mf"><button type="button" id="tplClear" class="sec hide" style="padding:6px 10px">Remove</button></div></div>
   <div id="tplInfo" class="sub" style="margin-bottom:8px"></div>
   <div class="btns"><button id="dl3mf" disabled>Download 3MF</button><button id="dlStl" class="sec" disabled>STLs (zip)</button></div>
-  <div id="exportInfo" class="sub" style="margin-top:8px"></div>
+  <div id="exportInfo" class="sub" role="status" aria-live="polite" style="margin-top:8px"></div>
   <div class="attr">Elevation: <a href="https://registry.opendata.aws/terrain-tiles/" target="_blank">AWS Terrain Tiles</a> (Mapzen). Buildings (via <a href="https://openfreemap.org" target="_blank">OpenFreeMap</a>), water, routes, peaks: © <a href="https://www.openstreetmap.org/copyright" target="_blank">OpenStreetMap</a> contributors (building heights from OSM tags, otherwise estimated). Map &amp; imagery: Esri, Maxar, Earthstar Geographics; Sentinel-2 cloudless by <a href="https://s2maps.eu" target="_blank">EOX</a> (CC BY-NC-SA 4.0, non-commercial). Print with the layer height above so contour lines and bands land on whole layers.</div>
 </aside>
 <main>
@@ -791,7 +791,7 @@ window.FS = (() => {
 <script type="module">
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
-import { zipSync, unzipSync } from 'fflate';
+import { zipSync, unzipSync, Zip, ZipDeflate } from 'fflate';
 
 /* earcut — polygon triangulation. ISC License
 
@@ -3040,16 +3040,26 @@ const esc = s => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(
 
 function build3MF(parts, p, title, tpl = null) {   // parts: [{name, body, tool, slot?}]; tpl: slicer template (see applyTemplate)
   const NS = 'xmlns="http://schemas.microsoft.com/3dmanufacturing/core/2015/02" xmlns:BambuStudio="http://schemas.bambulab.com/package/2021" xmlns:p="http://schemas.microsoft.com/3dmanufacturing/production/2015/06" requiredextensions="p"';
-  const obj = [enc.encode(`<?xml version="1.0" encoding="UTF-8"?>\n<model unit="millimeter" xml:lang="en-US" ${NS}>\n<metadata name="BambuStudio:3mfVersion">1</metadata>\n<resources>\n`)];
-  parts.forEach((pt, i) => {
-    const { V, F } = pt.body;
-    obj.push(enc.encode(`<object id="${i + 1}" p:UUID="${uuid()}" type="model"><mesh><vertices>\n`));
-    chunked(obj, V.length / 3, k => `<vertex x="${V[k * 3].toFixed(3)}" y="${V[k * 3 + 1].toFixed(3)}" z="${V[k * 3 + 2].toFixed(3)}"/>`);
-    obj.push(enc.encode('</vertices><triangles>\n'));
-    chunked(obj, F.length / 3, k => `<triangle v1="${F[k * 3]}" v2="${F[k * 3 + 1]}" v3="${F[k * 3 + 2]}"/>`);
-    obj.push(enc.encode('</triangles></mesh></object>\n'));
-  });
-  obj.push(enc.encode('</resources>\n<build/>\n</model>\n'));
+  // Stream XML in bounded chunks rather than retaining a complete, potentially
+  // hundreds-of-megabytes uncompressed mesh document in memory.
+  function* objectModel(){
+    yield enc.encode(`<?xml version="1.0" encoding="UTF-8"?>\n<model unit="millimeter" xml:lang="en-US" ${NS}>\n<metadata name="BambuStudio:3mfVersion">1</metadata>\n<resources>\n`);
+    for(let i=0;i<parts.length;i++){
+      const {V,F}=parts[i].body;
+      yield enc.encode(`<object id="${i+1}" p:UUID="${uuid()}" type="model"><mesh><vertices>\n`);
+      for(let j=0;j<V.length/3;j+=20000){
+        let t='';for(let k=j;k<Math.min(V.length/3,j+20000);k++)t+=`<vertex x="${V[k*3].toFixed(3)}" y="${V[k*3+1].toFixed(3)}" z="${V[k*3+2].toFixed(3)}"/>`;
+        yield enc.encode(t);
+      }
+      yield enc.encode('</vertices><triangles>\n');
+      for(let j=0;j<F.length/3;j+=20000){
+        let t='';for(let k=j;k<Math.min(F.length/3,j+20000);k++)t+=`<triangle v1="${F[k*3]}" v2="${F[k*3+1]}" v3="${F[k*3+2]}"/>`;
+        yield enc.encode(t);
+      }
+      yield enc.encode('</triangles></mesh></object>\n');
+    }
+    yield enc.encode('</resources>\n<build/>\n</model>\n');
+  }
   const gid = parts.length + 1, I = '1 0 0 0 1 0 0 0 1 0 0 0';
   const tx = (p.bed / 2 - p.printW / 2).toFixed(3), ty = (p.bed / 2 - (p.printD - p.strip) / 2).toFixed(3);
   let main = `<?xml version="1.0" encoding="UTF-8"?>\n<model unit="millimeter" xml:lang="en-US" ${NS}>\n<metadata name="Application">${esc(tpl ? tpl.app : 'BambuStudio-01.10.02.76')}</metadata>\n${tpl && tpl.orca ? `<metadata name="OrcaSlicer">${esc(tpl.orca)}</metadata>\n` : ''}<metadata name="BambuStudio:3mfVersion">1</metadata>\n<metadata name="Title">${esc(title)}</metadata>\n<resources>\n<object id="${gid}" p:UUID="${uuid()}" type="model"><components>\n`;
@@ -3063,10 +3073,36 @@ function build3MF(parts, p, title, tpl = null) {   // parts: [{name, body, tool,
     '_rels/.rels': enc.encode('<?xml version="1.0" encoding="UTF-8"?>\n<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Target="/3D/3dmodel.model" Id="rel-1" Type="http://schemas.microsoft.com/3dmanufacturing/2013/01/3dmodel"/></Relationships>'),
     '3D/_rels/3dmodel.model.rels': enc.encode('<?xml version="1.0" encoding="UTF-8"?>\n<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Target="/3D/Objects/object_1.model" Id="rel-1" Type="http://schemas.microsoft.com/3dmanufacturing/2013/01/3dmodel"/></Relationships>'),
     '3D/3dmodel.model': enc.encode(main),
-    '3D/Objects/object_1.model': concatU8(obj),
+    '3D/Objects/object_1.model': objectModel(),
     'Metadata/model_settings.config': enc.encode(cfg),
     ...(tpl && tpl.out ? { 'Metadata/project_settings.config': enc.encode(JSON.stringify(tpl.out, null, 4)) } : {}),
   };
+}
+
+// Zip entries incrementally, avoiding a second full-size XML buffer and a
+// final concatenation of the compressed archive. ZipDeflate emits ZIP chunks.
+async function pack3MF(files){
+  const chunks=[];let failure=null,finished=false;
+  const zip=new Zip((err,data,final)=>{if(err){failure=err;return;}if(data&&data.length)chunks.push(data);if(final)finished=true;});
+  let steps=0;
+  try{
+    for(const [name,value] of Object.entries(files)){
+      const entry=new ZipDeflate(name,{level:3});zip.add(entry);
+      if(value instanceof Uint8Array)entry.push(value,true);
+      else {
+        for(const bytes of value){
+          entry.push(bytes,false);
+          if(failure)throw failure;
+          if(++steps%12===0)await nextFrame();
+        }
+        entry.push(new Uint8Array(0),true);
+      }
+      if(failure)throw failure;
+    }
+    zip.end();if(failure)throw failure;
+    if(!finished)throw new Error('3MF compression did not finish');
+    return new Blob(chunks,{type:'model/3mf'});
+  }catch(e){try{zip.terminate();}catch(_){}throw e;}
 }
 
 function buildSTL(body, name) {
@@ -4954,7 +4990,7 @@ for (const id of ['poiShape', 'wptPoi', 'poiNames', 'osmMax']) $(id).addEventLis
 // ---------- export ----------
 function slug() { return ($('line1').value || 'landscape').normalize('NFKD').replace(/[̀-ͯ]/g, '').replace(/[^\w]+/g, '_').replace(/^_|_$/g, '').toLowerCase() || 'landscape'; }
 function download(u8, name, type) {
-  const url = URL.createObjectURL(new Blob([u8], { type })); const a = document.createElement('a'); a.href = url; a.download = name; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(url), 20000);
+  const url = URL.createObjectURL(u8 instanceof Blob ? u8 : new Blob([u8], { type })); const a = document.createElement('a'); a.href = url; a.download = name; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(url), 20000);
 }
 async function buildExport() {
   const p = params();
@@ -5060,16 +5096,18 @@ $('dl3mf').addEventListener('click', async () => {
   try {
     const { p, parts } = await buildExport();
     busy(true, 'Writing 3MF…'); await nextFrame();
-    const T = activeTpl(), tr = T ? applyTemplate(parts) : null;
-    const files = build3MF(parts, p, $('line1').value || 'Landscape', tr ? { ...T, out: tr.cfg } : null);
-    busy(true, 'Compressing…'); await nextFrame();
-    const zip = zipSync(files, { level: 6 });
-    download(zip, slug() + '_landscape.3mf', 'model/3mf');
+    const T=activeTpl();let tr=null,warning='';
+    if(T){try{tr=applyTemplate(parts);}catch(e){warning='Template could not be applied: '+e.message+'. Exported model-only 3MF; select your printer and assign filaments in Orca. ';for(const x of parts)delete x.slot;}}
+    const files=build3MF(parts,p,$('line1').value||'Landscape',tr?{...T,out:tr.cfg}:null);
+    busy(true,'Writing and compressing 3MF…');await nextFrame();
+    const zip=await pack3MF(files);
+    download(zip,slug()+'_landscape.3mf','model/3mf');
     const tris = parts.reduce((s, x) => s + x.body.F.length / 3, 0);
-    $('exportInfo').textContent = tr
-      ? `3MF: ${parts.length} parts, ${(tris / 1e6).toFixed(2)} M triangles, ${(zip.length / 1e6).toFixed(1)} MB. Built on ${T.name}: filaments and ${tr.mixUsed} mix colors are set, nothing to set up in Orca. ` + tr.notes.join(' ')
-      : `3MF: ${parts.length} parts, ${(tris / 1e6).toFixed(2)} M triangles, ${(zip.length / 1e6).toFixed(1)} MB. Load these filaments: ` + parts.map(x => `T${x.tool} ${x.name}`).join(' · ');
-  } catch (err) { console.error(err); setStatus('Export failed: ' + err.message, true); }
+    $('exportInfo').textContent = warning+(tr
+      ? `3MF: ${parts.length} parts, ${(tris / 1e6).toFixed(2)} M triangles, ${(zip.size / 1e6).toFixed(1)} MB. Built on ${T.name}: filaments and ${tr.mixUsed} mix colors are set, nothing to set up in Orca. ` + tr.notes.join(' ')
+      : `3MF: ${parts.length} parts, ${(tris / 1e6).toFixed(2)} M triangles, ${(zip.size / 1e6).toFixed(1)} MB. Load these filaments: ` + parts.map(x => `T${x.tool} ${x.name}`).join(' · '));
+    setStatus(warning?'3MF downloaded without template — see export details.':'3MF downloaded.');
+  } catch (err) { console.error(err); $('exportInfo').textContent='3MF export failed: '+err.message; setStatus('Export failed: ' + err.message, true); }
   finally { busy(false); }
 });
 $('dlStl').addEventListener('click', async () => {
