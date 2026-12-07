@@ -400,6 +400,9 @@
   <details open id="dWater"><summary>Water (OpenStreetMap)</summary>
     <label class="check"><input type="checkbox" id="wRivers" checked> Rivers &amp; canals</label>
     <label class="check"><input type="checkbox" id="wStreams" checked> Streams</label>
+    <label class="check"><input type="checkbox" id="wDitches"> Include ditches and drains</label>
+    <label class="check"><input type="checkbox" id="wCulverts" checked> Connect streams through mapped culverts</label>
+    <label class="check"><input type="checkbox" id="wMapOverlay"> Show loaded water lines on map</label>
     <label class="check"><input type="checkbox" id="wLakes" checked> Lakes, ponds &amp; reservoirs</label>
     <label class="check"><input type="checkbox" id="wRiverAreas" checked> Wide rivers as true outlines</label>
     <label class="check"><input type="checkbox" id="wFlat" checked> Flat lake surfaces</label>
@@ -2272,6 +2275,32 @@ function riverProfile(pts,Hs,G) {
 const smooth01=t=>{t=Math.max(0,Math.min(1,t));return t*t*(3-2*t);};
 // Signed distance to a river's centerline supplies fractional bank coverage.
 // Elevation is taken from the closest projected point, not the lowest nearby segment.
+// Keep waterway types explicit: streams, artificial minor waterways, and
+// mapped culverts have separate controls. Other underground channels stay off.
+const isMinorWater=ln=>/^(stream|ditch|drain)$/.test(ln.kind);
+function waterLineEnabled(ln,p){
+  if(ln.culvert&&!p.wCulverts)return false;
+  return ln.kind==='stream'?!!p.wStreams:isMinorWater(ln)?!!p.wDitches:!!p.wRivers;
+}
+// Clip segments to the print rectangle before profile sampling. Long outside
+// segments otherwise sample the same clamped DEM boundary repeatedly.
+function clipWaterLine(pts,x0,y0,x1,y1){
+  const out=[];let current=null;
+  for(let i=1;i<pts.length;i++){
+    const [ax,ay]=pts[i-1],[bx,by]=pts[i],dx=bx-ax,dy=by-ay;
+    let lo=0,hi=1,ok=true;
+    for(const [a,b] of [[-dx,ax-x0],[dx,x1-ax],[-dy,ay-y0],[dy,y1-ay]]){
+      if(a===0){if(b<0){ok=false;break;}}
+      else {const t=b/a;if(a<0)lo=Math.max(lo,t);else hi=Math.min(hi,t);if(lo>hi){ok=false;break;}}
+    }
+    if(!ok||hi-lo<1e-10){current=null;continue;}
+    const start=[ax+lo*dx,ay+lo*dy],end=[ax+hi*dx,ay+hi*dy];
+    if(!current||Math.hypot(current[current.length-1][0]-start[0],current[current.length-1][1]-start[1])>1e-8){current=[start];out.push(current);}
+    current.push(end);if(hi<1)current=null;
+  }
+  return out;
+}
+
 function stampRiver(pts,radius,G,prof,river,stream=false) {
   const {nx,ny,dx,dy}=G,d=Math.max(dx,dy),feather=d*.75,bank=Math.max(1.0,d*2.5),reach=radius+bank;
   for(let k=0;k<pts.length-1;k++){
@@ -2557,13 +2586,16 @@ function computeModel(p, dem, feats, pitch) {
     }
     // Centerline water and its feathered banks are generated from distance, not a binary stamp.
     for (const ln of wat.lines) {
-      const stream = ln.kind === 'stream';
-      if (stream ? !p.wStreams : !p.wRivers) continue;
+      const stream=isMinorWater(ln);
+      if(!waterLineEnabled(ln,p))continue;
       let w = stream ? p.streamW : p.riverW;
       if (p.wWidthTag && ln.width > 0) w = Math.max(w, ln.width / 1000 * scale);
       if (ln.pts.length < 2) continue;
-      const pts = densify(ln.pts.map(q => toMM(q[0], q[1])), d*.5);
-      stampRiver(pts,Math.max(w/2,d*.6),G,p.wFlow?riverProfile(pts,Hs,G):null,river,stream);
+      const radius=Math.max(w/2,d*.6),pad=radius+Math.max(1,d*2.5);
+      for(const seg of clipWaterLine(ln.pts.map(q=>toMM(q[0],q[1])),-pad,-pad,p.printW+pad,p.printD+pad)){
+        const pts=densify(seg,d*.5);
+        stampRiver(pts,radius,G,p.wFlow?riverProfile(pts,Hs,G):null,river,stream);
+      }
     }
     if(p.wFlow&&W.includes(2))smoothRiverAreas(E,W,river,G);
     for(let i=0;i<N;i++)if(W[i]!==3&&river.cover[i]>.015){
@@ -3171,7 +3203,7 @@ const nextFrame = () => new Promise(r => requestAnimationFrame(() => setTimeout(
 
 // ---------- params ----------
 const NUM = ['radiusKm','bex','defH','roofPitch','roofMaxW','minBld','printW','printD','bed','pitch','vex','base','floor','smooth','interval','firstContour','sheetLayers','layer','riverW','streamW','carve','recess','minLake','trailW','trailH','trailDepth','poiSize','poiH','poiCenterSize','poiCenterH','osmMax','strip','textH','textScale','peakSearch','peakBoost','peakDrop','peakRadius','peakValley','edgeReduction','edgeWidth'];
-const BOOL = ['bOn','bPrint','shadows','wRivers','wStreams','wLakes','wRiverAreas','wFlat','wFlow','wWidthTag','peakSmart','peakBorder','peakMarker','peakIsolate','edgeOn','edgeProtect'];
+const BOOL = ['bOn','bPrint','shadows','wRivers','wStreams','wDitches','wCulverts','wMapOverlay','wLakes','wRiverAreas','wFlat','wFlow','wWidthTag','peakSmart','peakBorder','peakMarker','peakIsolate','edgeOn','edgeProtect'];
 const SAVE = [...NUM, ...BOOL, 'zTarget','zLock','showDims','edgeShape','bMode','roofCol','addrLabel','coords','line1','line2','trailMode','poiShape','wptPoi','poiNames','poiCenter','poiCenterShape','poiCenterName','addr','fillBed'];
 let line2Auto = true;
 // shadows cost a lot on phones: off there unless switched on before
@@ -3459,7 +3491,7 @@ const map = L.map('map', { zoomControl: true, attributionControl: false });
 L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Topo_Map/MapServer/tile/{z}/{y}/{x}', { maxZoom: 17 }).addTo(map);
 const rect = L.rectangle([[0, 0], [0, 0]], { color: '#f6c21c', weight: 2, fillOpacity: 0.06, interactive: false }).addTo(map);
 const marker = L.circleMarker([0, 0], { radius: 4, color: '#f6c21c', interactive: false }).addTo(map);
-const featLayer = L.layerGroup().addTo(map);
+const featLayer = L.layerGroup().addTo(map), waterLayer=L.layerGroup().addTo(map);
 const drawLine = L.polyline([], { color: '#ff3b2f', weight: 3, dashArray: '5 5' }).addTo(map);
 function areaBounds(p) { const { areaKmY } = geom(p); const dLat = areaKmY / 2 / KM_LAT, dLon = p.areaKm / 2 / kmLon(p.lat); return [[p.lat - dLat, p.lon - dLon], [p.lat + dLat, p.lon + dLon]]; }
 function updateMap(fit) { const p = params(); const b = areaBounds(p); rect.setBounds(b); marker.setLatLng([p.lat, p.lon]); if (fit) map.fitBounds(b, { padding: [10, 10] }); }
@@ -3926,8 +3958,13 @@ function parseWater(elements) {
     const t=el.tags||{};
     if(el.type==='way'&&el.geometry){
       const pts=g2a(el.geometry);
-      if(/^(river|canal|stream)$/.test(t.waterway||'')){if(t.tunnel&&t.tunnel!=='no')continue;if(pts.length>=2)lines.push({kind:t.waterway,width:parseFloat(t.width)||0,pts});}
-      else if(pts.length>=3)areas.push({cls:cls(t),rings:[pts]});
+      if(/^(river|canal|stream|ditch|drain)$/.test(t.waterway||'')){
+        const culvert=t.tunnel==='culvert';if(t.tunnel&&t.tunnel!=='no'&&!culvert)continue;
+        if(t.covered==='yes'&&!culvert)continue;
+        // Missing Overpass geometry must split a line, not connect unrelated points.
+        let seg=[];const flush=()=>{if(seg.length>=2)lines.push({kind:t.waterway,name:t.name||'',osmId:el.id,culvert,intermittent:t.intermittent==='yes',width:parseFloat(t.width)||0,pts:seg});seg=[];};
+        for(const q of el.geometry){if(q&&Number.isFinite(q.lat)&&Number.isFinite(q.lon))seg.push([q.lat,q.lon]);else flush();}flush();
+      }else if(pts.length>=3)areas.push({cls:cls(t),rings:[pts]});
     }else if(el.type==='relation'&&el.members){
       const rings=assembleRings(el.members.filter(m=>m.type==='way'&&m.geometry&&m.role!=='subarea').map(m=>g2a(m.geometry)));
       if(rings.length)areas.push({cls:cls(t),rings});
@@ -3948,14 +3985,14 @@ async function loadWater(p,force=false){
   const pr=(async()=>{
     const queries={
       rivers:`way["waterway"~"^(river|canal)$"](${bb});`,
-      streams:`way["waterway"="stream"](${bb});`,
+      streams:`way["waterway"~"^(stream|ditch|drain)$"](${bb});`,
       areas:`way["waterway"="riverbank"](${bb});way["natural"="water"](${bb});way["landuse"="reservoir"](${bb});relation["natural"="water"](${bb});relation["landuse"="reservoir"](${bb});relation["waterway"="riverbank"](${bb});`
     };
     const groups={...(old?.groups||{})},failed=[];
     const query=q=>`[out:json][timeout:35];(${q});out geom;`;
     // Fetch missing groups first, so a failed area query cannot erase streams.
     for(const k of ['streams','rivers','areas']){
-      if(!force&&Array.isArray(groups[k]))continue;
+      if(!force&&Array.isArray(groups[k])&&!old?.failed?.includes(k))continue;
       try{
         const result=(await overpass(query(queries[k]),40000,true)).elements;
         // An empty response after a previously successful nonempty one is
@@ -4957,8 +4994,21 @@ async function rebuildPreview() {
 // ---------- loading ----------
 let loadSeq=0,waterSeq=0,waterAreaKey=null;
 function waterKey(p){return bboxStr(p,0.01);}
-function updateStreamInfo(){const el=$('streamInfo'),water=state.water;if(!$('wStreams').checked){el.textContent='Streams are disabled. Enable Streams to show them.';return;}if(!water){el.textContent='Streams: waiting for water data. Use Reload water only if loading failed.';return;}const n=water.lines.filter(l=>l.kind==='stream').length;el.textContent=water.streamsOK?n+' stream segments loaded'+(water.failed?.includes('streams')?' (cached; refresh failed).':'.'):'Stream data not loaded. Use Reload water only.';}
-$('wStreams').addEventListener('change',updateStreamInfo);
+function updateStreamInfo(){
+  const el=$('streamInfo'),water=state.water;waterLayer.clearLayers();
+  if(!water){el.textContent='Streams: waiting for water data. Use Reload water only if loading failed.';return;}
+  const p=params(),[[south,west],[north,east]]=areaBounds(p);
+  const local=water.lines.filter(l=>clipWaterLine(l.pts,south,west,north,east).length>0);
+  const streams=local.filter(l=>l.kind==='stream'),ditches=local.filter(l=>l.kind==='ditch'||l.kind==='drain');
+  const enabled=local.filter(l=>isMinorWater(l)&&waterLineEnabled(l,p));
+  const names=[...new Set(streams.map(l=>l.name).filter(Boolean))].sort();
+  el.textContent=(water.streamsOK?streams.length+' stream segments inside print area; '+ditches.length+' ditch/drain segments; '+enabled.length+' minor segments enabled.':'Stream data not loaded. Use Reload water only.')+(water.failed?.includes('streams')?' Cached data; refresh failed.':'')+(!p.wStreams?' Streams disabled.':'')+(names.length?' Named streams: '+names.slice(0,12).join(', ')+'.':'');
+  if(p.wMapOverlay)for(const l of local){
+    const on=waterLineEnabled(l,p),tip=document.createElement('span');tip.textContent=(l.name||l.kind)+(l.culvert?' · culvert':'')+(on?'':' · disabled');
+    L.polyline(l.pts,{color:isMinorWater(l)?'#00cfff':'#2877ff',weight:isMinorWater(l)?2:3,opacity:on?.9:.35,dashArray:!on||l.culvert?'4 4':null,interactive:true}).bindTooltip(tip).addTo(waterLayer);
+  }
+}
+for(const id of ['wStreams','wDitches','wCulverts','wMapOverlay','wRivers'])$(id).addEventListener('change',updateStreamInfo);
 async function updateWaterOnly(p,areaSeq,pending=null){
   const wseq=++waterSeq,key=waterKey(p),box=$('waterStatus'),btn=$('retryWater');
   btn.disabled=true;box.textContent='Loading rivers and lakes…';
@@ -4967,8 +5017,8 @@ async function updateWaterOnly(p,areaSeq,pending=null){
     if(wseq!==waterSeq||areaSeq!==loadSeq||key!==waterAreaKey||key!==waterKey(params()))return;
     // loadWater already preserves successful groups for this exact bounding box.
     state.water=water;
-    const streams=water.lines.filter(l=>l.kind==='stream').length;
-    box.textContent=(water.partial?'Partial water data: ':'Water loaded: ')+(water.lines.length-streams)+' river segments, '+streams+' stream segments, '+water.areas.length+' water areas.'+(water.partial?' Retry missing or stale data: '+(water.failed||[]).join(', ')+'.':'');
+    const streams=water.lines.filter(l=>isMinorWater(l)).length;
+    box.textContent=(water.partial?'Partial water data: ':'Water loaded: ')+(water.lines.length-streams)+' river segments, '+streams+' minor waterway segments, '+water.areas.length+' water areas.'+(water.partial?' Retry missing or stale data: '+(water.failed||[]).join(', ')+'.':'');
     updateStreamInfo();
     await rebuildPreview();
   }catch(e){if(wseq===waterSeq&&areaSeq===loadSeq){box.textContent='Water data unavailable. Retry without reloading terrain.';updateStreamInfo();}}
