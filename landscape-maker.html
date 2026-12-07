@@ -308,6 +308,19 @@
     </div>
   </details>
 
+  <details open id="dEdge"><summary>Edge falloff</summary>
+    <label class="check"><input type="checkbox" id="edgeOn"> Lower outer hills</label>
+    <div id="edgeControls" class="hide">
+      <div class="row"><label>Edge reduction (%)<small>100% lowers the outermost terrain to the valley level.</small></label><div class="rng"><input type="range" id="edgeReduction" min="0" max="100" step="1" value="20"><output></output></div></div>
+      <div class="row"><label>Edge falloff width (%)<small>Percentage of the shorter terrain side.</small></label><div class="rng"><input type="range" id="edgeWidth" min="5" max="45" step="1" value="25"><output></output></div></div>
+      <div class="row"><label>Falloff shape</label><select id="edgeShape"><option value="rect">Rectangular</option><option value="radial">Radial</option></select></div>
+      <label class="check"><input type="checkbox" id="edgeProtect" checked> Protect focus peak</label>
+      <button type="button" class="sec" id="edgeReset">Reset edge settings</button>
+      <div class="hint" id="edgeInfo" aria-live="polite">Load terrain to see edge lowering.</div>
+      <div class="hint">Edge falloff overrides Preserve border. It changes terrain heights before Z-height scaling and works independently of smart peak emphasis.</div>
+    </div>
+  </details>
+
   <details open id="dBld"><summary>Buildings</summary>
     <label class="check"><input type="checkbox" id="bOn" checked> 3D buildings from OpenStreetMap</label>
     <div class="row"><label>Height scale<small>1 = real proportions</small></label><div class="rng"><input type="range" id="bex" min="0.5" max="5" step="0.1" value="1"><output></output></div></div>
@@ -523,7 +536,7 @@ window.FS = (() => {
     'Center (lat, lon) — paste from Google Maps, or click the map': 'Mittelpunkt (Breite, Länge) – aus Google Maps einfügen oder in die Karte klicken',
     'Center (lat, lon) — or click the map': 'Mittelpunkt (Breite, Länge) – oder in die Karte klicken',
     'Area width': 'Gebietsbreite', 'Area width (m)': 'Gebietsbreite (m)', 'km of real terrain across the print': 'km echtes Gelände über die Druckbreite', 'real distance across the print': 'echte Strecke über die Druckbreite',
-    'Load terrain': 'Gelände laden', 'Load area': 'Gebiet laden', 'Print size': 'Druckgröße', 'Smart peak emphasis': 'Intelligente Gipfelbetonung', 'Enable smart peak emphasis': 'Intelligente Gipfelbetonung aktivieren', 'Search area (% of map center)': 'Suchbereich (% der Kartenmitte)', 'Peak boost (%)': 'Gipfel anheben (%)', 'Surrounding reduction (%)': 'Umgebung absenken (%)', 'Falloff radius (% of smaller map side)': 'Einflussradius (% der kürzeren Kartenseite)', 'Preserve border': 'Rand erhalten', 'Show focus peak in preview': 'Fokusgipfel in Vorschau anzeigen', 'Reset peak settings': 'Gipfeleinstellungen zurücksetzen', 'Load terrain to find the focus peak.': 'Gelände laden, um den Fokusgipfel zu finden.', 'Focus peak': 'Fokusgipfel', 'No distinct central peak found; try a larger search area.': 'Kein deutlicher zentraler Gipfel gefunden; Suchbereich vergrößern.', 'Boost and reduction are percentages of the original elevation range, before Z-height scaling. The border setting preserves edge elevations before normalization.': 'Anhebung und Absenkung beziehen sich auf den ursprünglichen Höhenunterschied vor der Z-Skalierung. Die Randoption erhält die Randhöhen vor der Normalisierung.', 'Exact Z height (mm)': 'Exakte Z-Höhe (mm)', 'Terrain Z height (mm)': 'Gelände-Z-Höhe (mm)', 'Lock terrain Z height': 'Gelände-Z-Höhe fixieren', 'Reload water only': 'Nur Wasser neu laden', 'Water not loaded yet.': 'Wasser noch nicht geladen.', 'Loading rivers and lakes…': 'Flüsse und Seen werden geladen…', 'Water data unavailable. Retry without reloading terrain.': 'Wasserdaten nicht verfügbar. Erneut versuchen, ohne das Gelände neu zu laden.', 'Map width (mm)': 'Kartenbreite (mm)', 'Map depth (mm)': 'Kartentiefe (mm)', 'Finished width (mm)': 'Gesamtbreite (mm)', 'Finished depth (mm)': 'Gesamttiefe (mm)', 'Includes the label strip': 'Inklusive Beschriftungsleiste', 'Included in finished depth; 0 = no label': 'In Gesamttiefe enthalten; 0 = keine Beschriftung',
+    'Load terrain': 'Gelände laden', 'Load area': 'Gebiet laden', 'Print size': 'Druckgröße', 'Edge falloff': 'Randabsenkung', 'Lower outer hills': 'Äußere Hügel absenken', 'Edge reduction (%)': 'Randabsenkung (%)', '100% lowers the outermost terrain to the valley level.': '100 % senkt das äußerste Gelände auf Talniveau ab.', 'Edge falloff width (%)': 'Übergangsbreite (%)', 'Percentage of the shorter terrain side.': 'Prozent der kürzeren Geländeseite.', 'Falloff shape': 'Übergangsform', 'Rectangular': 'Rechteckig', 'Radial': 'Radial', 'Protect focus peak': 'Fokusgipfel schützen', 'Reset edge settings': 'Randeinstellungen zurücksetzen', 'Load terrain to see edge lowering.': 'Gelände laden, um die Randabsenkung zu sehen.', 'Edge falloff overrides Preserve border. It changes terrain heights before Z-height scaling and works independently of smart peak emphasis.': 'Die Randabsenkung hat Vorrang vor Rand erhalten. Sie ändert Geländehöhen vor der Z-Skalierung und funktioniert unabhängig von der Gipfelbetonung.', 'Smart peak emphasis': 'Intelligente Gipfelbetonung', 'Enable smart peak emphasis': 'Intelligente Gipfelbetonung aktivieren', 'Search area (% of map center)': 'Suchbereich (% der Kartenmitte)', 'Peak boost (%)': 'Gipfel anheben (%)', 'Surrounding reduction (%)': 'Umgebung absenken (%)', 'Falloff radius (% of smaller map side)': 'Einflussradius (% der kürzeren Kartenseite)', 'Preserve border': 'Rand erhalten', 'Show focus peak in preview': 'Fokusgipfel in Vorschau anzeigen', 'Reset peak settings': 'Gipfeleinstellungen zurücksetzen', 'Load terrain to find the focus peak.': 'Gelände laden, um den Fokusgipfel zu finden.', 'Focus peak': 'Fokusgipfel', 'No distinct central peak found; try a larger search area.': 'Kein deutlicher zentraler Gipfel gefunden; Suchbereich vergrößern.', 'Boost and reduction are percentages of the original elevation range, before Z-height scaling. The border setting preserves edge elevations before normalization.': 'Anhebung und Absenkung beziehen sich auf den ursprünglichen Höhenunterschied vor der Z-Skalierung. Die Randoption erhält die Randhöhen vor der Normalisierung.', 'Exact Z height (mm)': 'Exakte Z-Höhe (mm)', 'Terrain Z height (mm)': 'Gelände-Z-Höhe (mm)', 'Lock terrain Z height': 'Gelände-Z-Höhe fixieren', 'Reload water only': 'Nur Wasser neu laden', 'Water not loaded yet.': 'Wasser noch nicht geladen.', 'Loading rivers and lakes…': 'Flüsse und Seen werden geladen…', 'Water data unavailable. Retry without reloading terrain.': 'Wasserdaten nicht verfügbar. Erneut versuchen, ohne das Gelände neu zu laden.', 'Map width (mm)': 'Kartenbreite (mm)', 'Map depth (mm)': 'Kartentiefe (mm)', 'Finished width (mm)': 'Gesamtbreite (mm)', 'Finished depth (mm)': 'Gesamttiefe (mm)', 'Includes the label strip': 'Inklusive Beschriftungsleiste', 'Included in finished depth; 0 = no label': 'In Gesamttiefe enthalten; 0 = keine Beschriftung',
     'Bed size (mm)': 'Druckbett (mm)', 'used to center the model': 'zum Zentrieren des Modells', 'Mesh resolution (mm)': 'Netzauflösung (mm)', 'smaller = finer, bigger file': 'kleiner = feiner, größere Datei',
     'ground detail: roads, trees, roofs. Smaller = finer, bigger file': 'Detail am Boden: Straßen, Bäume, Dächer. Kleiner = feiner, größere Datei',
     'Relief': 'Relief', 'Vertical exaggeration': 'Überhöhung', 'Base thickness (mm)': 'Sockeldicke (mm)', 'Min. terrain above base (mm)': 'Min. Gelände über Sockel (mm)', 'Smoothing': 'Glättung',
@@ -2353,6 +2366,34 @@ function applySmartPeakEmphasis(Hs,nx,ny,xs,ys,p) {
   return {H:out,peak:{i:best,x:px,y:py,original:Hs[best],modified:out[best],ridgeFallback,competitor:Number.isFinite(competitor)?competitor:null}};
 }
 
+// Lower the outer terrain toward the original valley elevation. The smooth
+// mask has zero slope at both ends; it does not change the terrain footprint.
+function applyEdgeFalloff(H,original,nx,ny,xs,ys,p,peak=null){
+  if(!p.edgeOn||!(p.edgeReduction>0))return {H,stats:null,peak};
+  const w=xs[nx-1]-xs[0],h=ys[ny-1]-ys[0],side=Math.min(w,h);
+  if(!(side>0))return {H,stats:null,peak};
+  let low=Infinity;for(const z of original)low=Math.min(low,z);
+  if(!Number.isFinite(low))return {H,stats:null,peak};
+  const width=side*Math.max(.05,Math.min(.45,p.edgeWidth/100));
+  const strength=Math.max(0,Math.min(1,p.edgeReduction/100)),protect=!!(p.edgeProtect&&peak);
+  const out=Float32Array.from(H);let maxDrop=0,sum=0,count=0,competitor=-Infinity;
+  const peakRadius=side*Math.max(.1,Math.min(.8,(p.peakRadius||35)/100));
+  for(let r=0;r<ny;r++)for(let c=0;c<nx;c++){
+    const i=r*nx+c,x=xs[c]-xs[0],y=ys[r]-ys[0];
+    const dist=p.edgeShape==='radial'?(1-Math.hypot((x-w/2)/(w/2),(y-h/2)/(h/2)))*side/2:Math.min(x,w-x,y,h-y);
+    let weight=1-smooth01(dist/width);
+    const dp=peak?Math.hypot(xs[c]-peak.x,ys[r]-peak.y):Infinity;
+    if(protect)weight*=smooth01((dp-side*.035)/(side*.10));
+    const drop=Math.max(0,H[i]-low)*strength*weight;
+    out[i]=H[i]-drop;
+    if(drop>1e-5){maxDrop=Math.max(maxDrop,drop);sum+=drop;count++;}
+    if(peak&&dp>=peakRadius*.65)competitor=Math.max(competitor,out[i]);
+  }
+  const hp=peak?{...peak,modified:out[peak.i],competitor:Number.isFinite(competitor)?competitor:null}:null;
+  return {H:out,peak:hp,stats:{maxDrop,meanDrop:count?sum/count:0,count,width,low}};
+}
+function terrainModifierKey(p){return [p.smooth,p.peakSmart,p.peakSearch,p.peakBoost,p.peakDrop,p.peakRadius,p.peakBorder,p.edgeOn,p.edgeReduction,p.edgeWidth,p.edgeShape,p.edgeProtect].join('|');}
+
 // Build model grid. feats = { water:{lines,areas}, trails:[{segs:[[[lat,lon]..]]}], pois:[{lat,lon,shape,name}] }
 function computeModel(p, dem, feats, pitch) {
   feats = feats || {};
@@ -2378,7 +2419,7 @@ function computeModel(p, dem, feats, pitch) {
     }
     const t = A; A = B; B = t === H ? new Float32Array(N) : t;
   }
-  const peakFx=applySmartPeakEmphasis(A,nx,ny,xs,ys,p), Hs=peakFx.H;
+  const peakFx=applySmartPeakEmphasis(A,nx,ny,xs,ys,p), edgeFx=applyEdgeFalloff(peakFx.H,A,nx,ny,xs,ys,p,peakFx.peak), Hs=edgeFx.H;
   let hmin = Infinity, hmax = -Infinity;
   for (let i = 0; i < N; i++) { if (Hs[i] < hmin) hmin = Hs[i]; if (Hs[i] > hmax) hmax = Hs[i]; }
   const z0 = p.base + p.floor, VS = terrainVerticalScale(p, scale, hmin, hmax);
@@ -2484,7 +2525,7 @@ function computeModel(p, dem, feats, pitch) {
     }
   let zmax = 0; for (let i = 0; i < N; i++) zmax = Math.max(zmax, TU[i]);
   for (const pr of prisms) zmax = Math.max(zmax, pr.z1);
-  return { nx, ny, dx, dy, xs, ys, Hs, Zc, TR, W, TM, TL, TU, prisms, poiSkipped, nLakes, hmin, hmax, sheets, zmax, scale, areaKmY, zof, heroPeak:peakFx.peak };
+  return { nx, ny, dx, dy, xs, ys, Hs, Zc, TR, W, TM, TL, TU, prisms, poiSkipped, nLakes, hmin, hmax, sheets, zmax, scale, areaKmY, zof, heroPeak:edgeFx.peak, edgeStats:edgeFx.stats };
 }
 
 // Closed shell between two heightfields L<=U; zero-thickness vertices merged
@@ -2990,9 +3031,9 @@ const busy = (on, t) => { $('busy').classList.toggle('on', on); if (t) $('busy')
 const nextFrame = () => new Promise(r => requestAnimationFrame(() => setTimeout(r, 0)));
 
 // ---------- params ----------
-const NUM = ['radiusKm','bex','defH','roofPitch','roofMaxW','minBld','printW','printD','bed','pitch','vex','base','floor','smooth','interval','firstContour','sheetLayers','layer','riverW','streamW','carve','recess','minLake','trailW','trailH','trailDepth','poiSize','poiH','poiCenterSize','poiCenterH','osmMax','strip','textH','textScale','peakSearch','peakBoost','peakDrop','peakRadius'];
-const BOOL = ['bOn','bPrint','shadows','wRivers','wStreams','wLakes','wRiverAreas','wFlat','wFlow','wWidthTag','peakSmart','peakBorder','peakMarker'];
-const SAVE = [...NUM, ...BOOL, 'zTarget','zLock','showDims','bMode','roofCol','addrLabel','coords','line1','line2','trailMode','poiShape','wptPoi','poiNames','poiCenter','poiCenterShape','poiCenterName','addr','fillBed'];
+const NUM = ['radiusKm','bex','defH','roofPitch','roofMaxW','minBld','printW','printD','bed','pitch','vex','base','floor','smooth','interval','firstContour','sheetLayers','layer','riverW','streamW','carve','recess','minLake','trailW','trailH','trailDepth','poiSize','poiH','poiCenterSize','poiCenterH','osmMax','strip','textH','textScale','peakSearch','peakBoost','peakDrop','peakRadius','edgeReduction','edgeWidth'];
+const BOOL = ['bOn','bPrint','shadows','wRivers','wStreams','wLakes','wRiverAreas','wFlat','wFlow','wWidthTag','peakSmart','peakBorder','peakMarker','edgeOn','edgeProtect'];
+const SAVE = [...NUM, ...BOOL, 'zTarget','zLock','showDims','edgeShape','bMode','roofCol','addrLabel','coords','line1','line2','trailMode','poiShape','wptPoi','poiNames','poiCenter','poiCenterShape','poiCenterName','addr','fillBed'];
 let line2Auto = true;
 // shadows cost a lot on phones: off there unless switched on before
 try { if (matchMedia('(pointer: coarse)').matches) $('shadows').checked = false; } catch (e) {}
@@ -3025,7 +3066,7 @@ function params() {
   const p = {}; for (const k of NUM) p[k] = parseFloat($(k).value) || 0;
   for (const k of BOOL) p[k] = $(k).checked;
   const c = parseCoords($('coords').value) || [47.115, 15.45]; p.lat = c[0]; p.lon = c[1];
-  p.trailMode = $('trailMode').value; p.zTarget = +$('zTarget').value; p.zLock = $('zLock').checked;
+  p.trailMode = $('trailMode').value; p.zTarget = +$('zTarget').value; p.zLock = $('zLock').checked; p.edgeShape=$('edgeShape').value;
   p.pitch = Math.max(0.3, p.pitch); p.layer = Math.max(0.05, p.layer); p.areaKm = Math.max(0.5, 2 * p.radiusKm);
   const depth=splitPrintDepth(p.printD,p.strip); p.totalD=depth.total; p.printD=depth.terrain; p.strip=depth.strip;
   return p;
@@ -3036,7 +3077,7 @@ if (line2Auto || !$('line2').value) { line2Auto = true; updateLine2(); }
 
 for (const el of document.querySelectorAll('.rng')) {
   const r = el.querySelector('input'), o = el.querySelector('output');
-  const f = () => o.textContent = (+r.value).toFixed(r.step < 1 ? (r.step < 0.1 ? 2 : 1) : 0) + (r.id === 'vex' || r.id === 'bex' ? '×' : r.id === 'zTarget' ? ' mm' : r.id === 'sHue' || r.id === 'roofPitch' ? '°' : r.id === 'sCon' || r.id === 'shade' || r.id.startsWith('peak') ? '%' : '');
+  const f = () => o.textContent = (+r.value).toFixed(r.step < 1 ? (r.step < 0.1 ? 2 : 1) : 0) + (r.id === 'vex' || r.id === 'bex' ? '×' : r.id === 'zTarget' ? ' mm' : r.id === 'sHue' || r.id === 'roofPitch' ? '°' : r.id === 'sCon' || r.id === 'shade' || (r.id.startsWith('peak') || r.id.startsWith('edge')) ? '%' : '');
   r._fmt = f; r.addEventListener('input', f); f();
 }
 function trailRows() { const inl = $('trailMode').value === 'inlay'; $('rowTrailH').classList.toggle('hide', inl); $('rowTrailD').classList.toggle('hide', !inl); }
@@ -3666,7 +3707,7 @@ function realCells(p, m) {
   const isBlue = f => { const q = rgb2lab(...hex2rgb(f.color)); return q[2] < -20 && -q[2] > Math.abs(q[1]); };
   let use = base.length ? base : pal.fils; const land = use.filter(f => !(f.id === +pal.asg.water && isBlue(f))); if (land.length >= 2) use = land;
   const cw = m.nx - 1, ch = m.ny - 1;
-  const key = [state.img.key, m.nx, m.ny, COL.autoLevels, COL.sat, COL.simple.hue, COL.simple.contrast, COL.shade, COL.blur].join('|');
+  const key = [state.img.key, m.nx, m.ny, terrainModifierKey(p), COL.autoLevels, COL.sat, COL.simple.hue, COL.simple.contrast, COL.shade, COL.blur].join('|');
   if (!realCache || realCache.key !== key) realCache = { key, px: realPixels(p, m) };
   let cand = use.map(f => ({ id: f.id, color: f.color }));
   if (COL.mode === 'fs') cand = FS.gamut(COL.fsEd).map((g, i) => ({ id: 7000 + i, name: 'Mix ' + g.recipe, color: g.hex, mix: true, base: g.single >= 0 }));
@@ -4087,7 +4128,7 @@ let EXPERT = false; try { EXPERT = localStorage.getItem('landscapeMakerExpert') 
 function applyExpert() {
   $('expert').checked = EXPERT; $('simple').classList.toggle('hide', EXPERT);
   if (EXPERT) $('rowRealContours').after($('sTune')); else $('sOpts').before($('sTune'));
-  for (const d of document.querySelectorAll('aside details')) d.classList.toggle('hide', !EXPERT && !['dLabel', 'dPoi', 'dTrails', 'dPrint', 'dBld', 'dWater', 'dPeak'].includes(d.id));
+  for (const d of document.querySelectorAll('aside details')) d.classList.toggle('hide', !EXPERT && !['dLabel', 'dPoi', 'dTrails', 'dPrint', 'dBld', 'dWater', 'dPeak', 'dEdge'].includes(d.id));
   if (!EXPERT) { queueSuggestions(true); if (state.dem) schedule(); }
 }
 $('expert').addEventListener('change', () => { EXPERT = $('expert').checked; try { localStorage.setItem('landscapeMakerExpert', EXPERT ? '1' : '0'); } catch (e) {} applyExpert(); });
@@ -4225,7 +4266,7 @@ function renderSuggestions() {
   if (EXPERT) return;
   const box = $('sOpts');
   if (!state.dem) { box.innerHTML = ''; $('sHint').classList.remove('hide'); return; }
-  const p = params(), key = JSON.stringify([p.lat, p.lon, p.areaKm, p.printW, p.printD, p.vex, p.zLock, p.zTarget, p.smooth, p.peakSmart,p.peakSearch,p.peakBoost,p.peakDrop,p.peakRadius,p.peakBorder, !!state.water, state.img && state.img.key, COL.simple, FEAT.trails.length]);
+  const p = params(), key = JSON.stringify([p.lat, p.lon, p.areaKm, p.printW, p.printD, p.vex, p.zLock, p.zTarget, p.smooth, terrainModifierKey(p), !!state.water, state.img && state.img.key, COL.simple, FEAT.trails.length]);
   if (key === sugKey) return; sugKey = key;
   $('sHint').classList.add('hide');
   const m = computeModel(p, state.dem, featsFor(), Math.max(p.printW / 110, p.pitch));
@@ -4294,7 +4335,7 @@ async function updateRecommendation(p, m) {
   if (EXPERT) return;
   try {
     await ensureImagery();
-    const key = [state.img.key, p.lat, p.lon, p.areaKm, COL.shade, COL.blur, COL.autoLevels, COL.simple.noMix, COL.simple.fils.map(f => f[2] ? 0 : 1).join('')].join('|');
+    const key = [state.img.key, p.lat, p.lon, p.areaKm, terrainModifierKey(p), COL.shade, COL.blur, COL.autoLevels, COL.simple.noMix, COL.simple.fils.map(f => f[2] ? 0 : 1).join('')].join('|');
     if (key === recKey) return; recKey = key;
     const { pick } = recommendFilaments(realPixels(p, m), Math.max(2, COL.simple.fils.filter(f => !f[2]).length), !COL.simple.noMix);
     recPick = pick.filter(Boolean);
@@ -4728,7 +4769,7 @@ async function rebuildPreview() {
   labelsEl.innerHTML = '';
   poiLabels = m.prisms.filter(pr => pr.name).map(pr => { const el = mk('div', { className: 'plabel', textContent: pr.name }); labelsEl.append(el); return { el, v: new THREE.Vector3(pr.X, pr.Y, pr.z1 + 0.5) }; });
 
-  updatePeakInfo(m,p);
+  updatePeakInfo(m,p); updateEdgeInfo(m,p);
   if(m.heroPeak){const hp=m.heroPeak,el=mk('div',{className:'plabel',textContent:'◆ Focus peak'});el.style.color='#f6c21c';el.style.borderColor='#f6c21c';labelsEl.append(el);poiLabels.push({el,focus:true,v:new THREE.Vector3(hp.x,hp.y,m.TU[hp.i]+.8)});}
   const bh = p.bed / 2, cx = p.printW / 2, cy = (p.printD - p.strip) / 2;
   bedLine.geometry.setFromPoints([new THREE.Vector3(cx - bh, cy - bh, 0), new THREE.Vector3(cx + bh, cy - bh, 0), new THREE.Vector3(cx + bh, cy + bh, 0), new THREE.Vector3(cx - bh, cy + bh, 0)]);
@@ -4752,7 +4793,7 @@ async function rebuildPreview() {
   const modeTxt = ({ four: `${PAL().fils.length} colors · `, multi: 'more colors · ', fs: 'Full Spectrum · ' }[COL.mode]) + (imode() === 'real' && !state.img ? 'satellite (imagery loading…)' : { contour: 'contour lines', bands: COL.mode === 'four' ? 'elevation bands' : 'elevation gradient', real: 'satellite colors' }[imode()]) + (state.virt.length ? ` · ${state.virt.length} mix colors` : '');
   if (!EXPERT) queueSuggestions(false);
   $('hud').innerHTML = `<b>${p.printW.toFixed(0)} × ${(p.printD + p.strip).toFixed(0)} × ${dims.modelZ.toFixed(1)} mm</b>${fits ? '' : ' <span style="color:#ff7a6b">larger than bed</span>'}<br>` +
-    `${p.peakSmart?'Modified elevation':'Elevation'} ${m.hmin.toFixed(0)}–${m.hmax.toFixed(0)} m · scale 1:${Math.round(1e6 / m.scale).toLocaleString('de-AT')}<br>` +
+    `${(p.peakSmart||p.edgeOn)?'Modified elevation':'Elevation'} ${m.hmin.toFixed(0)}–${m.hmax.toFixed(0)} m · scale 1:${Math.round(1e6 / m.scale).toLocaleString('de-AT')}<br>` +
     `Bed ${p.bed.toFixed(0)} × ${p.bed.toFixed(0)} mm · ${fits ? 'Clearance per side: X '+dims.clearX.toFixed(1)+' / Y '+dims.clearY.toFixed(1)+' mm' : 'Footprint exceeds bed'}<br>` +
     `Terrain Z ${dims.z.toFixed(1)} mm · relief ${dims.relief.toFixed(1)} mm (excl. buildings)<br>` +
     `${modeTxt} · ${used.size} filaments on ${tools.length} tools (${tools.map(t => 'T' + t).join(' ')})<br>` +
@@ -4822,6 +4863,18 @@ function peakControls(){ $('peakControls').classList.toggle('hide',!$('peakSmart
 $('peakSmart').addEventListener('change',peakControls);peakControls();
 for(const id of ['peakSearch','peakBoost','peakDrop','peakRadius'])$(id).addEventListener('input',schedule);
 $('peakReset').addEventListener('click',()=>{for(const [id,v] of [['peakSearch',40],['peakBoost',10],['peakDrop',6],['peakRadius',35]]){$(id).value=v;$(id)._fmt();}$('peakBorder').checked=true;$('peakMarker').checked=true;schedule();});
+function updateEdgeInfo(m,p){
+  const box=$('edgeInfo');
+  if(!m){box.textContent='Load terrain to see edge lowering.';return;}
+  if(!p.edgeOn||!m.edgeStats){box.textContent='No edge reduction applied.';return;}
+  const e=m.edgeStats;
+  const vs=m.hmax>m.hmin?(m.zof(m.hmax)-m.zof(m.hmin))/(m.hmax-m.hmin):0;
+  box.textContent='Maximum reduction: '+e.maxDrop.toFixed(0)+' m ('+(e.maxDrop*vs).toFixed(1)+' mm at current scale) · transition width '+e.width.toFixed(1)+' mm'+(p.peakBorder&&p.peakSmart?' · overrides Preserve border':'');
+}
+function edgeControls(){$('edgeControls').classList.toggle('hide',!$('edgeOn').checked);}
+$('edgeOn').addEventListener('change',edgeControls);edgeControls();
+for(const id of ['edgeReduction','edgeWidth','edgeShape'])$(id).addEventListener('input',schedule);
+$('edgeReset').addEventListener('click',()=>{for(const [id,v] of [['edgeReduction',20],['edgeWidth',25]]){$(id).value=v;$(id)._fmt();}$('edgeShape').value='rect';$('edgeProtect').checked=true;schedule();});
 let pvTimer;
 function schedule() { save(); clearTimeout(pvTimer); pvTimer = setTimeout(() => rebuildPreview().catch(e => { console.error(e); setStatus(e.message, true); }), 150); }
 $('zTarget').addEventListener('input',()=>{ $('zExact').value=$('zTarget').value; $('zLock').checked=true; schedule(); });
