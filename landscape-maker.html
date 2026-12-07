@@ -403,6 +403,7 @@
     <label class="check"><input type="checkbox" id="wDitches"> Include ditches and drains</label>
     <label class="check"><input type="checkbox" id="wCulverts" checked> Connect streams through mapped culverts</label>
     <label class="check"><input type="checkbox" id="wMapOverlay"> Show loaded water lines on map</label>
+    <button type="button" class="sec" id="waterAll">Enable all water &amp; reload</button>
     <label class="check"><input type="checkbox" id="wLakes" checked> Lakes, ponds &amp; reservoirs</label>
     <label class="check"><input type="checkbox" id="wRiverAreas" checked> Wide rivers as true outlines</label>
     <label class="check"><input type="checkbox" id="wFlat" checked> Flat lake surfaces</label>
@@ -3978,8 +3979,42 @@ function combineWaterGroups(groups){
   const out=parseWater(['rivers','streams','areas'].flatMap(k=>groups[k]||[]));
   return {...out,groups,linesOK:valid('rivers')&&valid('streams'),riversOK:valid('rivers'),streamsOK:valid('streams'),areasOK:valid('areas'),partial:!['rivers','streams','areas'].every(valid)};
 }
+// Keep water data from the same geographic extent across a page refresh.
+// Bounded session cache; stale entries are not reused for different areas.
+const WATER_SESSION_KEY='landscapeWater-v3';
+function cachedWater(bb){
+  if(waterCache.has(bb))return waterCache.get(bb);
+  try{
+    const saved=JSON.parse(sessionStorage.getItem(WATER_SESSION_KEY)||'null');
+    if(saved?.bb===bb&&Date.now()-saved.time<3600000&&saved.groups){
+      const out=combineWaterGroups(saved.groups);
+      out.failed=saved.failed||[];out.partial=out.partial||out.failed.length>0;
+      waterCache.set(bb,out);return out;
+    }
+  }catch(e){}
+  return null;
+}
+function rememberWater(bb,out){
+  waterCache.set(bb,out);if(waterCache.size>16)waterCache.delete(waterCache.keys().next().value);
+  try{
+    const raw=JSON.stringify({bb,time:Date.now(),groups:out.groups,failed:out.failed});
+    if(raw.length<1500000)sessionStorage.setItem(WATER_SESSION_KEY,raw);
+  }catch(e){}
+}
+function waterGroup(el){
+  const t=el.tags||{},k=t.waterway||'';
+  if(el.type==='way'&&/^(river|canal)$/.test(k))return 'rivers';
+  if(el.type==='way'&&/^(stream|ditch|drain)$/.test(k))return 'streams';
+  if(k==='riverbank'||t.natural==='water'||t.landuse==='reservoir')return 'areas';
+  return null;
+}
+function splitWaterGroups(elements){
+  const groups={rivers:[],streams:[],areas:[]};
+  for(const el of elements){const k=waterGroup(el);if(k)groups[k].push(el);}
+  return groups;
+}
 async function loadWater(p,force=false){
-  const bb=bboxStr(p,0.01),old=waterCache.get(bb);
+  const bb=bboxStr(p,0.01),old=cachedWater(bb);
   if(!force&&old&&!old.partial)return old;
   if(waterPending.has(bb))return waterPending.get(bb);
   const pr=(async()=>{
@@ -3988,24 +4023,41 @@ async function loadWater(p,force=false){
       streams:`way["waterway"~"^(stream|ditch|drain)$"](${bb});`,
       areas:`way["waterway"="riverbank"](${bb});way["natural"="water"](${bb});way["landuse"="reservoir"](${bb});relation["natural"="water"](${bb});relation["landuse"="reservoir"](${bb});relation["waterway"="riverbank"](${bb});`
     };
-    const groups={...(old?.groups||{})},failed=[];
+    const keys=['rivers','streams','areas'],groups={...(old?.groups||{})},failed=new Set(),confirmed=new Set();
     const query=q=>`[out:json][timeout:35];(${q});out geom;`;
-    // Fetch missing groups first, so a failed area query cannot erase streams.
-    for(const k of ['streams','rivers','areas']){
-      if(!force&&Array.isArray(groups[k])&&!old?.failed?.includes(k))continue;
+    // A response must include usable geometry, not just tags or IDs.
+    const usable=(list,k)=>list.filter(el=>waterGroup(el)===k&&(el.type==='way'?Array.isArray(el.geometry)&&el.geometry.filter(q=>q&&Number.isFinite(q.lat)&&Number.isFinite(q.lon)).length>=2:el.members?.some(m=>m.geometry?.length>=2)));
+    function accept(k,list,allowEmpty=false){
+      const valid=usable(list,k),prior=groups[k]||[];
+      if(list.length&&!valid.length)return false;
+      if(!valid.length&&(!allowEmpty||prior.length))return false;
+      // Preserve same-area features if a retry returns fewer IDs. Prefer
+      // fresh geometry for matching IDs; mark missing prior IDs for retry.
+      const id=e=>e.type+':'+e.id,m=new Map(valid.map(e=>[id(e),e]));
+      let missing=false;for(const e of prior)if(!m.has(id(e))){missing=true;m.set(id(e),e);}
+      groups[k]=[...m.values()];
+      if(missing){failed.add(k);return false;}
+      confirmed.add(k);failed.delete(k);return true;
+    }
+    // Primary request returns a coherent network in one response. Independently
+    // verify missing categories, because a server may return a partial network.
+    try{
+      const data=(await overpass(query(keys.map(k=>queries[k]).join('')),40000,true)).elements;
+      const split=splitWaterGroups(data);
+      for(const k of keys)accept(k,split[k],false);
+    }catch(e){}
+    for(const k of keys){
+      if(confirmed.has(k))continue;
+      if(!force&&Array.isArray(groups[k])&&groups[k].length&&!old?.failed?.includes(k)&&!failed.has(k))continue;
       try{
-        const result=(await overpass(query(queries[k]),40000,true)).elements;
-        // An empty response after a previously successful nonempty one is
-        // suspicious; retain the earlier same-area data and flag it for retry.
-        if(!result.length&&groups[k]?.length){failed.push(k);continue;}
-        groups[k]=result;
-      }catch(e){failed.push(k);}
+        const data=(await overpass(query(queries[k]),40000,true)).elements;
+        if(!accept(k,data,true))failed.add(k);
+      }catch(e){failed.add(k);}
     }
     const out=combineWaterGroups(groups);
-    out.failed=failed;out.partial=out.partial||failed.length>0;
-    if(!['rivers','streams','areas'].some(k=>Array.isArray(groups[k])))throw new Error('All water requests failed');
-    waterCache.set(bb,out);if(waterCache.size>16)waterCache.delete(waterCache.keys().next().value);
-    return out;
+    out.failed=[...failed];out.partial=out.partial||failed.size>0;
+    if(!keys.some(k=>Array.isArray(groups[k])))throw new Error('All water requests failed');
+    rememberWater(bb,out);return out;
   })();
   waterPending.set(bb,pr);
   try{return await pr;}finally{waterPending.delete(bb);}
@@ -4999,10 +5051,11 @@ function updateStreamInfo(){
   if(!water){el.textContent='Streams: waiting for water data. Use Reload water only if loading failed.';return;}
   const p=params(),[[south,west],[north,east]]=areaBounds(p);
   const local=water.lines.filter(l=>clipWaterLine(l.pts,south,west,north,east).length>0);
-  const streams=local.filter(l=>l.kind==='stream'),ditches=local.filter(l=>l.kind==='ditch'||l.kind==='drain');
+  const streams=local.filter(l=>l.kind==='stream'),ditches=local.filter(l=>l.kind==='ditch'||l.kind==='drain'),rivers=local.filter(l=>!isMinorWater(l));
   const enabled=local.filter(l=>isMinorWater(l)&&waterLineEnabled(l,p));
   const names=[...new Set(streams.map(l=>l.name).filter(Boolean))].sort();
-  el.textContent=(water.streamsOK?streams.length+' stream segments inside print area; '+ditches.length+' ditch/drain segments; '+enabled.length+' minor segments enabled.':'Stream data not loaded. Use Reload water only.')+(water.failed?.includes('streams')?' Cached data; refresh failed.':'')+(!p.wStreams?' Streams disabled.':'')+(names.length?' Named streams: '+names.slice(0,12).join(', ')+'.':'');
+  const riverNames=[...new Set(rivers.map(l=>l.name).filter(Boolean))].sort();
+  el.textContent=(water.riversOK?rivers.length+' river/canal segments inside print area'+(riverNames.length?' ('+riverNames.slice(0,8).join(', ')+')':'')+'. ':'River data not loaded. ')+(!p.wRivers?' Rivers disabled. ':'')+(water.streamsOK?streams.length+' stream segments inside print area; '+ditches.length+' ditch/drain segments; '+enabled.length+' minor segments enabled.':'Stream data not loaded. Use Reload water only.')+(water.failed?.includes('streams')?' Cached data; refresh failed.':'')+(!p.wStreams?' Streams disabled.':'')+(names.length?' Named streams: '+names.slice(0,12).join(', ')+'.':'');
   if(p.wMapOverlay)for(const l of local){
     const on=waterLineEnabled(l,p),tip=document.createElement('span');tip.textContent=(l.name||l.kind)+(l.culvert?' · culvert':'')+(on?'':' · disabled');
     L.polyline(l.pts,{color:isMinorWater(l)?'#00cfff':'#2877ff',weight:isMinorWater(l)?2:3,opacity:on?.9:.35,dashArray:!on||l.culvert?'4 4':null,interactive:true}).bindTooltip(tip).addTo(waterLayer);
@@ -5025,6 +5078,7 @@ async function updateWaterOnly(p,areaSeq,pending=null){
   finally{if(wseq===waterSeq&&areaSeq===loadSeq)btn.disabled=false;}
 }
 $('retryWater').addEventListener('click',()=>{if(state.dem&&waterAreaKey===waterKey(params()))updateWaterOnly(params(),loadSeq);});
+$('waterAll').addEventListener('click',()=>{for(const id of ['wRivers','wStreams','wDitches','wCulverts','wLakes','wRiverAreas','wFlow','wFlat'])$(id).checked=true;save();updateStreamInfo();schedule();if(state.dem&&waterAreaKey===waterKey(params()))updateWaterOnly(params(),loadSeq);});
 async function loadArea() {
   const seq = ++loadSeq; const p = params();
   if (!parseCoords($('coords').value)) { setStatus('Could not read the coordinates — use e.g. "47.115, 15.45".', true); return; }
@@ -5035,7 +5089,7 @@ async function loadArea() {
     const dem=await loadDEM(p);
     if (seq !== loadSeq) return;
     if (state.img && state.img.tex) state.img.tex.dispose();
-    state.dem = dem; waterAreaKey=waterKey(p); state.water=waterCache.get(waterAreaKey)||null; state.img=null;state.fitted=false;updateStreamInfo();
+    state.dem = dem; waterAreaKey=waterKey(p); state.water=cachedWater(waterAreaKey)||null; state.img=null;state.fitted=false;updateStreamInfo();
     $('sAceList').textContent='Load terrain to optimize filament placement.';
     setStatus('Terrain loaded.');
     await rebuildPreview();
