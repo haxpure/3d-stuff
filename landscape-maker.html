@@ -298,13 +298,15 @@
     <div id="peakControls" class="hide">
       <div class="row"><label>Search area (% of map center)</label><div class="rng"><input type="range" id="peakSearch" min="10" max="80" step="5" value="40"><output></output></div></div>
       <div class="row"><label>Peak boost (%)</label><div class="rng"><input type="range" id="peakBoost" min="0" max="50" step="1" value="10"><output></output></div></div>
-      <div class="row"><label>Surrounding reduction (%)</label><div class="rng"><input type="range" id="peakDrop" min="0" max="30" step="1" value="6"><output></output></div></div>
+      <label class="check"><input type="checkbox" id="peakIsolate" checked> Raise only the focus mountain</label>
+      <div id="peakValleyRow" class="row"><label>Valley protection (%)<small>Higher = keep more lower slopes, streets and valleys at original elevation.</small></label><div class="rng"><input type="range" id="peakValley" min="0" max="85" step="5" value="35"><output></output></div></div>
+      <div class="row" id="peakDropRow"><label>Surrounding reduction (%)</label><div class="rng"><input type="range" id="peakDrop" min="0" max="30" step="1" value="6"><output></output></div></div>
       <div class="row"><label>Falloff radius (% of smaller map side)</label><div class="rng"><input type="range" id="peakRadius" min="10" max="80" step="5" value="35"><output></output></div></div>
       <label class="check"><input type="checkbox" id="peakBorder" checked> Preserve border</label>
       <label class="check"><input type="checkbox" id="peakMarker" checked> Show focus peak in preview</label>
       <button type="button" class="sec" id="peakReset">Reset peak settings</button>
       <div id="peakInfo" class="hint" aria-live="polite">Load terrain to find the focus peak.</div>
-      <div class="hint">Boost and reduction are percentages of the original elevation range, before Z-height scaling. The border setting preserves edge elevations before normalization.</div>
+      <div class="hint">Isolated mode lifts only the connected summit above its local valley/saddle. Everything outside that mountain keeps its original elevation before edge falloff and Z-height scaling.</div>
     </div>
   </details>
 
@@ -536,7 +538,7 @@ window.FS = (() => {
     'Center (lat, lon) — paste from Google Maps, or click the map': 'Mittelpunkt (Breite, Länge) – aus Google Maps einfügen oder in die Karte klicken',
     'Center (lat, lon) — or click the map': 'Mittelpunkt (Breite, Länge) – oder in die Karte klicken',
     'Area width': 'Gebietsbreite', 'Area width (m)': 'Gebietsbreite (m)', 'km of real terrain across the print': 'km echtes Gelände über die Druckbreite', 'real distance across the print': 'echte Strecke über die Druckbreite',
-    'Load terrain': 'Gelände laden', 'Load area': 'Gebiet laden', 'Print size': 'Druckgröße', 'Edge falloff': 'Randabsenkung', 'Lower outer hills': 'Äußere Hügel absenken', 'Edge reduction (%)': 'Randabsenkung (%)', '100% lowers the outermost terrain to the valley level.': '100 % senkt das äußerste Gelände auf Talniveau ab.', 'Edge falloff width (%)': 'Übergangsbreite (%)', 'Percentage of the shorter terrain side.': 'Prozent der kürzeren Geländeseite.', 'Falloff shape': 'Übergangsform', 'Rectangular': 'Rechteckig', 'Radial': 'Radial', 'Protect focus peak': 'Fokusgipfel schützen', 'Reset edge settings': 'Randeinstellungen zurücksetzen', 'Load terrain to see edge lowering.': 'Gelände laden, um die Randabsenkung zu sehen.', 'Edge falloff overrides Preserve border. It changes terrain heights before Z-height scaling and works independently of smart peak emphasis.': 'Die Randabsenkung hat Vorrang vor Rand erhalten. Sie ändert Geländehöhen vor der Z-Skalierung und funktioniert unabhängig von der Gipfelbetonung.', 'Smart peak emphasis': 'Intelligente Gipfelbetonung', 'Enable smart peak emphasis': 'Intelligente Gipfelbetonung aktivieren', 'Search area (% of map center)': 'Suchbereich (% der Kartenmitte)', 'Peak boost (%)': 'Gipfel anheben (%)', 'Surrounding reduction (%)': 'Umgebung absenken (%)', 'Falloff radius (% of smaller map side)': 'Einflussradius (% der kürzeren Kartenseite)', 'Preserve border': 'Rand erhalten', 'Show focus peak in preview': 'Fokusgipfel in Vorschau anzeigen', 'Reset peak settings': 'Gipfeleinstellungen zurücksetzen', 'Load terrain to find the focus peak.': 'Gelände laden, um den Fokusgipfel zu finden.', 'Focus peak': 'Fokusgipfel', 'No distinct central peak found; try a larger search area.': 'Kein deutlicher zentraler Gipfel gefunden; Suchbereich vergrößern.', 'Boost and reduction are percentages of the original elevation range, before Z-height scaling. The border setting preserves edge elevations before normalization.': 'Anhebung und Absenkung beziehen sich auf den ursprünglichen Höhenunterschied vor der Z-Skalierung. Die Randoption erhält die Randhöhen vor der Normalisierung.', 'Exact Z height (mm)': 'Exakte Z-Höhe (mm)', 'Terrain Z height (mm)': 'Gelände-Z-Höhe (mm)', 'Lock terrain Z height': 'Gelände-Z-Höhe fixieren', 'Reload water only': 'Nur Wasser neu laden', 'Water not loaded yet.': 'Wasser noch nicht geladen.', 'Loading rivers and lakes…': 'Flüsse und Seen werden geladen…', 'Water data unavailable. Retry without reloading terrain.': 'Wasserdaten nicht verfügbar. Erneut versuchen, ohne das Gelände neu zu laden.', 'Map width (mm)': 'Kartenbreite (mm)', 'Map depth (mm)': 'Kartentiefe (mm)', 'Finished width (mm)': 'Gesamtbreite (mm)', 'Finished depth (mm)': 'Gesamttiefe (mm)', 'Includes the label strip': 'Inklusive Beschriftungsleiste', 'Included in finished depth; 0 = no label': 'In Gesamttiefe enthalten; 0 = keine Beschriftung',
+    'Load terrain': 'Gelände laden', 'Load area': 'Gebiet laden', 'Print size': 'Druckgröße', 'Edge falloff': 'Randabsenkung', 'Lower outer hills': 'Äußere Hügel absenken', 'Edge reduction (%)': 'Randabsenkung (%)', '100% lowers the outermost terrain to the valley level.': '100 % senkt das äußerste Gelände auf Talniveau ab.', 'Edge falloff width (%)': 'Übergangsbreite (%)', 'Percentage of the shorter terrain side.': 'Prozent der kürzeren Geländeseite.', 'Falloff shape': 'Übergangsform', 'Rectangular': 'Rechteckig', 'Radial': 'Radial', 'Protect focus peak': 'Fokusgipfel schützen', 'Reset edge settings': 'Randeinstellungen zurücksetzen', 'Load terrain to see edge lowering.': 'Gelände laden, um die Randabsenkung zu sehen.', 'Edge falloff overrides Preserve border. It changes terrain heights before Z-height scaling and works independently of smart peak emphasis.': 'Die Randabsenkung hat Vorrang vor Rand erhalten. Sie ändert Geländehöhen vor der Z-Skalierung und funktioniert unabhängig von der Gipfelbetonung.', 'Raise only the focus mountain': 'Nur den Fokusberg anheben', 'Valley protection (%)': 'Talschutz (%)', 'Higher = keep more lower slopes, streets and valleys at original elevation.': 'Höher = mehr untere Hänge, Straßen und Täler auf Originalhöhe belassen.', 'Isolated mode lifts only the connected summit above its local valley/saddle. Everything outside that mountain keeps its original elevation before edge falloff and Z-height scaling.': 'Im isolierten Modus wird nur der zusammenhängende Gipfel oberhalb des örtlichen Tals oder Sattels angehoben. Außerhalb bleibt das Gelände vor Randabsenkung und Z-Skalierung unverändert.', 'Smart peak emphasis': 'Intelligente Gipfelbetonung', 'Enable smart peak emphasis': 'Intelligente Gipfelbetonung aktivieren', 'Search area (% of map center)': 'Suchbereich (% der Kartenmitte)', 'Peak boost (%)': 'Gipfel anheben (%)', 'Surrounding reduction (%)': 'Umgebung absenken (%)', 'Falloff radius (% of smaller map side)': 'Einflussradius (% der kürzeren Kartenseite)', 'Preserve border': 'Rand erhalten', 'Show focus peak in preview': 'Fokusgipfel in Vorschau anzeigen', 'Reset peak settings': 'Gipfeleinstellungen zurücksetzen', 'Load terrain to find the focus peak.': 'Gelände laden, um den Fokusgipfel zu finden.', 'Focus peak': 'Fokusgipfel', 'No distinct central peak found; try a larger search area.': 'Kein deutlicher zentraler Gipfel gefunden; Suchbereich vergrößern.', 'Boost and reduction are percentages of the original elevation range, before Z-height scaling. The border setting preserves edge elevations before normalization.': 'Anhebung und Absenkung beziehen sich auf den ursprünglichen Höhenunterschied vor der Z-Skalierung. Die Randoption erhält die Randhöhen vor der Normalisierung.', 'Exact Z height (mm)': 'Exakte Z-Höhe (mm)', 'Terrain Z height (mm)': 'Gelände-Z-Höhe (mm)', 'Lock terrain Z height': 'Gelände-Z-Höhe fixieren', 'Reload water only': 'Nur Wasser neu laden', 'Water not loaded yet.': 'Wasser noch nicht geladen.', 'Loading rivers and lakes…': 'Flüsse und Seen werden geladen…', 'Water data unavailable. Retry without reloading terrain.': 'Wasserdaten nicht verfügbar. Erneut versuchen, ohne das Gelände neu zu laden.', 'Map width (mm)': 'Kartenbreite (mm)', 'Map depth (mm)': 'Kartentiefe (mm)', 'Finished width (mm)': 'Gesamtbreite (mm)', 'Finished depth (mm)': 'Gesamttiefe (mm)', 'Includes the label strip': 'Inklusive Beschriftungsleiste', 'Included in finished depth; 0 = no label': 'In Gesamttiefe enthalten; 0 = keine Beschriftung',
     'Bed size (mm)': 'Druckbett (mm)', 'used to center the model': 'zum Zentrieren des Modells', 'Mesh resolution (mm)': 'Netzauflösung (mm)', 'smaller = finer, bigger file': 'kleiner = feiner, größere Datei',
     'ground detail: roads, trees, roofs. Smaller = finer, bigger file': 'Detail am Boden: Straßen, Bäume, Dächer. Kleiner = feiner, größere Datei',
     'Relief': 'Relief', 'Vertical exaggeration': 'Überhöhung', 'Base thickness (mm)': 'Sockeldicke (mm)', 'Min. terrain above base (mm)': 'Min. Gelände über Sockel (mm)', 'Smoothing': 'Glättung',
@@ -2308,6 +2310,64 @@ function smoothRiverAreas(E,W,river,G){
   }
   for(let i=0;i<N;i++)if(W[i]===2)E[i]=a[i];
 }
+// Isolate the focus summit above a local valley/saddle contour instead of
+// lifting an entire circular patch. A connected component prevents a separate
+// neighboring mountain above the same elevation from being raised.
+function isolateMountain(H,nx,ny,xs,ys,peakIndex,radius,p){
+  const px=xs[peakIndex%nx],py=ys[Math.floor(peakIndex/nx)],summit=H[peakIndex];
+  const G={nx,ny,dx:(xs[nx-1]-xs[0])/(nx-1),dy:(ys[ny-1]-ys[0])/(ny-1)};
+  const N=H.length,mask=new Float32Array(N),minima=[],profiles=[];
+  const samples=32,dirs=32;
+  // Sample local downhill profiles only inside the actual map.
+  for(let a=0;a<dirs;a++){
+    const angle=a*2*Math.PI/dirs,dx=Math.cos(angle),dy=Math.sin(angle),ray=[summit];
+    for(let k=1;k<=samples;k++){
+      const d=radius*k/samples,x=px+dx*d,y=py+dy*d;
+      if(x<xs[0]||x>xs[nx-1]||y<ys[0]||y>ys[ny-1])break;
+      ray.push(sampleGrid(H,G,x,y));
+    }
+    if(ray.length>4){minima.push(Math.min(...ray));profiles.push(ray);}
+  }
+  minima.sort((a,b)=>a-b);
+  const localBase=minima.length?Math.min(summit,minima[Math.floor((minima.length-1)*.5)]):summit;
+  const relief=summit-localBase;
+  if(!(relief>1e-5))return {mask,cutoff:summit,count:0,relief:0};
+  // A downhill-then-uphill ray indicates a separating saddle or valley. Use
+  // a robust upper quartile of those saddles; ignore tiny DEM noise.
+  const saddles=[];
+  for(const ray of profiles){
+    let bottom=summit,bottomIndex=0,found=null;
+    for(let k=1;k<ray.length;k++){
+      if(ray[k]<bottom){bottom=ray[k];bottomIndex=k;}
+      else if(k-bottomIndex>=2&&summit-bottom>relief*.16&&ray[k]-bottom>relief*.12){
+        found=bottom;break;
+      }
+    }
+    if(found!==null)saddles.push(found);
+  }
+  saddles.sort((a,b)=>a-b);
+  const saddle=saddles.length?saddles[Math.floor((saddles.length-1)*.75)]:localBase;
+  const protection=Math.max(0,Math.min(.85,(p.peakValley??35)/100));
+  const cutoff=Math.min(summit-relief*.08,Math.max(localBase+relief*protection,saddle+relief*.04));
+  const heightSpan=Math.max(1e-6,summit-cutoff);
+  // Four-connected flood: no boost can jump a valley into a separate hill.
+  const seen=new Uint8Array(N),queue=new Int32Array(N);
+  let head=0,tail=0;seen[peakIndex]=1;queue[tail++]=peakIndex;
+  while(head<tail){
+    const i=queue[head++],r=Math.floor(i/nx),c=i%nx;
+    const d=Math.hypot(xs[c]-px,ys[r]-py);
+    const vertical=smooth01((H[i]-cutoff)/heightSpan),horizontal=1-smooth01(d/radius);
+    mask[i]=vertical*horizontal;
+    for(const j of [c>0?i-1:-1,c<nx-1?i+1:-1,r>0?i-nx:-1,r<ny-1?i+nx:-1]){
+      if(j<0||seen[j])continue;
+      seen[j]=1;
+      if(H[j]<=cutoff||Math.hypot(xs[j%nx]-px,ys[Math.floor(j/nx)]-py)>=radius)continue;
+      queue[tail++]=j;
+    }
+  }
+  return {mask,cutoff,count:tail,relief};
+}
+
 // Visual terrain modifier: choose a prominent central summit on a smoothed
 // heightfield, then apply broad, continuously differentiable elevation offsets.
 function applySmartPeakEmphasis(Hs,nx,ny,xs,ys,p) {
@@ -2350,6 +2410,7 @@ function applySmartPeakEmphasis(Hs,nx,ny,xs,ys,p) {
   const pr=Math.floor(best/nx),pc=best%nx,px=xs[pc],py=ys[pr];
   const boost=range*Math.max(0,Math.min(.50,p.peakBoost/100)),drop=range*Math.max(0,Math.min(.30,p.peakDrop/100));
   const radius=Math.max(Math.max(G.dx,G.dy),side*Math.max(.10,Math.min(.80,p.peakRadius/100)));
+  const isolated=p.peakIsolate!==false, iso=isolated?isolateMountain(Hs,nx,ny,xs,ys,best,radius,p):null;
   const out=Float32Array.from(Hs);
   for(let r=0;r<ny;r++)for(let c=0;c<nx;c++){
     const i=r*nx+c,x=xs[c],y=ys[r],d=Math.hypot(x-px,y-py);
@@ -2359,11 +2420,11 @@ function applySmartPeakEmphasis(Hs,nx,ny,xs,ys,p) {
     const ring=smooth01((d-radius*.25)/(radius*.65))*(1-smooth01((d-radius)/(radius*1.2)));
     const high=smooth01((Hs[i]-lo)/range);
     const edge=p.peakBorder?smooth01(Math.min(x,w-x,y,h-y)/(side*.12)):1;
-    out[i]=Hs[i]+edge*(boost*core-drop*ring*high);
+    out[i]=Hs[i]+edge*(isolated?boost*iso.mask[i]:boost*core-drop*ring*high);
   }
   let competitor=-Infinity;
   for(let r=0;r<ny;r++)for(let c=0;c<nx;c++)if(Math.hypot(xs[c]-px,ys[r]-py)>=radius*.65)competitor=Math.max(competitor,out[r*nx+c]);
-  return {H:out,peak:{i:best,x:px,y:py,original:Hs[best],modified:out[best],ridgeFallback,competitor:Number.isFinite(competitor)?competitor:null}};
+  return {H:out,peak:{i:best,x:px,y:py,original:Hs[best],modified:out[best],ridgeFallback,isolated,cutoff:iso?.cutoff??null,affected:iso?.count??null,competitor:Number.isFinite(competitor)?competitor:null}};
 }
 
 // Lower the outer terrain toward the original valley elevation. The smooth
@@ -2383,7 +2444,12 @@ function applyEdgeFalloff(H,original,nx,ny,xs,ys,p,peak=null){
     const dist=p.edgeShape==='radial'?(1-Math.hypot((x-w/2)/(w/2),(y-h/2)/(h/2)))*side/2:Math.min(x,w-x,y,h-y);
     let weight=1-smooth01(dist/width);
     const dp=peak?Math.hypot(xs[c]-peak.x,ys[r]-peak.y):Infinity;
-    if(protect)weight*=smooth01((dp-side*.035)/(side*.10));
+    if(protect){
+      const protection=1-smooth01((dp-side*.035)/(side*.10));
+      // In isolated mode, edge protection cannot affect unboosted streets/valleys.
+      const lifted=peak.isolated?Math.min(1,Math.max(0,H[i]-original[i])/Math.max(1e-6,(peak.modified-peak.original)*.15)):1;
+      weight*=1-protection*lifted;
+    }
     const drop=Math.max(0,H[i]-low)*strength*weight;
     out[i]=H[i]-drop;
     if(drop>1e-5){maxDrop=Math.max(maxDrop,drop);sum+=drop;count++;}
@@ -2392,7 +2458,7 @@ function applyEdgeFalloff(H,original,nx,ny,xs,ys,p,peak=null){
   const hp=peak?{...peak,modified:out[peak.i],competitor:Number.isFinite(competitor)?competitor:null}:null;
   return {H:out,peak:hp,stats:{maxDrop,meanDrop:count?sum/count:0,count,width,low}};
 }
-function terrainModifierKey(p){return [p.smooth,p.peakSmart,p.peakSearch,p.peakBoost,p.peakDrop,p.peakRadius,p.peakBorder,p.edgeOn,p.edgeReduction,p.edgeWidth,p.edgeShape,p.edgeProtect].join('|');}
+function terrainModifierKey(p){return [p.smooth,p.peakSmart,p.peakSearch,p.peakBoost,p.peakDrop,p.peakRadius,p.peakBorder,p.peakIsolate,p.peakValley,p.edgeOn,p.edgeReduction,p.edgeWidth,p.edgeShape,p.edgeProtect].join('|');}
 
 // Build model grid. feats = { water:{lines,areas}, trails:[{segs:[[[lat,lon]..]]}], pois:[{lat,lon,shape,name}] }
 function computeModel(p, dem, feats, pitch) {
@@ -3031,8 +3097,8 @@ const busy = (on, t) => { $('busy').classList.toggle('on', on); if (t) $('busy')
 const nextFrame = () => new Promise(r => requestAnimationFrame(() => setTimeout(r, 0)));
 
 // ---------- params ----------
-const NUM = ['radiusKm','bex','defH','roofPitch','roofMaxW','minBld','printW','printD','bed','pitch','vex','base','floor','smooth','interval','firstContour','sheetLayers','layer','riverW','streamW','carve','recess','minLake','trailW','trailH','trailDepth','poiSize','poiH','poiCenterSize','poiCenterH','osmMax','strip','textH','textScale','peakSearch','peakBoost','peakDrop','peakRadius','edgeReduction','edgeWidth'];
-const BOOL = ['bOn','bPrint','shadows','wRivers','wStreams','wLakes','wRiverAreas','wFlat','wFlow','wWidthTag','peakSmart','peakBorder','peakMarker','edgeOn','edgeProtect'];
+const NUM = ['radiusKm','bex','defH','roofPitch','roofMaxW','minBld','printW','printD','bed','pitch','vex','base','floor','smooth','interval','firstContour','sheetLayers','layer','riverW','streamW','carve','recess','minLake','trailW','trailH','trailDepth','poiSize','poiH','poiCenterSize','poiCenterH','osmMax','strip','textH','textScale','peakSearch','peakBoost','peakDrop','peakRadius','peakValley','edgeReduction','edgeWidth'];
+const BOOL = ['bOn','bPrint','shadows','wRivers','wStreams','wLakes','wRiverAreas','wFlat','wFlow','wWidthTag','peakSmart','peakBorder','peakMarker','peakIsolate','edgeOn','edgeProtect'];
 const SAVE = [...NUM, ...BOOL, 'zTarget','zLock','showDims','edgeShape','bMode','roofCol','addrLabel','coords','line1','line2','trailMode','poiShape','wptPoi','poiNames','poiCenter','poiCenterShape','poiCenterName','addr','fillBed'];
 let line2Auto = true;
 // shadows cost a lot on phones: off there unless switched on before
@@ -4857,12 +4923,12 @@ function updatePeakInfo(m,p){
   if(!m){box.textContent='Load terrain to find the focus peak.';return;}
   if(!m.heroPeak){box.textContent='No distinct central peak found; try a larger search area.';return;}
   const hp=m.heroPeak,delta=hp.modified-hp.original,z=m.TU[hp.i];
-  box.textContent='Focus peak: '+hp.original.toFixed(0)+' m original, '+(delta>=0?'+':'')+delta.toFixed(0)+' m emphasis · '+z.toFixed(1)+' mm print height'+(hp.ridgeFallback?' · central ridge fallback':'')+(hp.competitor!==null&&hp.competitor>hp.modified?' · a surrounding peak is still higher; increase boost or reduction, or reduce radius.':'');
+  box.textContent='Focus peak: '+hp.original.toFixed(0)+' m original, '+(delta>=0?'+':'')+delta.toFixed(0)+' m emphasis · '+z.toFixed(1)+' mm print height'+(hp.isolated?' · protected terrain below '+hp.cutoff.toFixed(0)+' m':'')+(hp.ridgeFallback?' · central ridge fallback':'')+(hp.competitor!==null&&hp.competitor>hp.modified?' · a surrounding peak is still higher; increase boost or edge reduction.':'');
 }
-function peakControls(){ $('peakControls').classList.toggle('hide',!$('peakSmart').checked); }
-$('peakSmart').addEventListener('change',peakControls);peakControls();
-for(const id of ['peakSearch','peakBoost','peakDrop','peakRadius'])$(id).addEventListener('input',schedule);
-$('peakReset').addEventListener('click',()=>{for(const [id,v] of [['peakSearch',40],['peakBoost',10],['peakDrop',6],['peakRadius',35]]){$(id).value=v;$(id)._fmt();}$('peakBorder').checked=true;$('peakMarker').checked=true;schedule();});
+function peakControls(){ $('peakControls').classList.toggle('hide',!$('peakSmart').checked); $('peakValleyRow').classList.toggle('hide',!$('peakIsolate').checked); $('peakDropRow').classList.toggle('hide',$('peakIsolate').checked); }
+$('peakSmart').addEventListener('change',peakControls);$('peakIsolate').addEventListener('change',peakControls);peakControls();
+for(const id of ['peakSearch','peakBoost','peakDrop','peakRadius','peakValley'])$(id).addEventListener('input',schedule);
+$('peakReset').addEventListener('click',()=>{for(const [id,v] of [['peakSearch',40],['peakBoost',10],['peakDrop',6],['peakRadius',35],['peakValley',35]]){$(id).value=v;$(id)._fmt();}$('peakBorder').checked=true;$('peakMarker').checked=true;$('peakIsolate').checked=true;peakControls();schedule();});
 function updateEdgeInfo(m,p){
   const box=$('edgeInfo');
   if(!m){box.textContent='Load terrain to see edge lowering.';return;}
