@@ -200,9 +200,6 @@
   .usage th:first-child, .usage td:first-child { text-align:left; }
   .usage td { padding:4px 0; border-top:1px solid var(--line); text-align:right; }
   .usage td:first-child { overflow-wrap:anywhere; }
-  .usage .ace-slot { display:flex; gap:5px; align-items:center; }
-  .usage .ace-slot i { flex:none; }
-  .usage .ace-stat { margin:5px 0; color:var(--text); }
   .usage i { display:inline-block; width:10px; height:10px; margin-right:4px; border:1px solid #626773; border-radius:3px; vertical-align:middle; }
   .rec { display:grid; grid-template-columns:34px 1fr auto; gap:8px; align-items:center; margin:5px 0; font-size:13px; }
   .rec i { display:block; width:34px; height:24px; border:1px solid var(--line); border-radius:6px; }
@@ -245,7 +242,9 @@
 
   <div id="simple">
     <h3>Your filaments</h3>
-    <div class="hint">The colors loaded in your printer. The suggestions below are made from them.</div>
+    <div class="hint">Select the filament loaded in each of the four print heads. Only assigned filaments are used for colors and mixes.</div>
+    <div id="sHeadSlots" class="usage"><b>Print head filament assignment</b><div id="sHeadRows"></div><div class="hint">T1–T4 are physical slots. Mixed colors use virtual slots starting at T5.</div></div>
+    <div class="hint" style="margin-top:8px">Filament library (unassigned colors are kept for future prints)</div>
     <div id="sFils"></div>
     <button type="button" id="sFilAdd" class="sec">+ Add filament</button>
     <label class="check"><input type="checkbox" id="sFS"> I have the Full Spectrum pack (CMY + White/Gray/Black)</label>
@@ -253,7 +252,7 @@
     <label class="check"><input type="checkbox" id="sNoMix"> Only my filaments (no mix colors to set up in the slicer)</label>
     <button type="button" id="sOpt" class="sec">Recalculate colors</button>
     <div id="sUsage" class="usage"><b>Filament usage &amp; swaps</b><div id="sUsageList" class="hint">Load terrain to estimate filament usage.</div></div>
-    <div id="sAce" class="usage"><b>MultiACE optimizer · 2+2+1+1</b><div class="hint">ACE slots 1–2 → Head 1 · slots 3–4 → Head 2 · Heads 3–4 direct.</div><div id="sAceList" class="hint" aria-live="polite">Load terrain to optimize filament placement.</div></div>
+    <div id="sMixRecipes" class="usage"><b>Mixed color recipes</b><div id="sMixRows" class="hint">Load terrain to calculate mixes.</div></div>
     <div class="hint">Looks at the satellite photo and picks the mix colors (and their ratios) that get the most out of your filaments.</div>
     <div id="sRec" class="hide">
       <h3>Recommended for this area</h3>
@@ -650,7 +649,7 @@ window.FS = (() => {
     'Map style': 'Kartenstil', 'Like a city map: light ground, gray houses, colored roads, blue water.': 'Wie ein Stadtplan: heller Boden, graue Häuser, farbige Straßen, blaues Wasser.',
     'Night': 'Nacht', 'Dark ground, light houses and roads, your house glows.': 'Dunkler Boden, helle Häuser und Straßen, dein Haus leuchtet.',
     'Expert settings': 'Experten-Einstellungen', 'Your filaments': 'Deine Filamente', 'The colors loaded in your printer. The suggestions below are made from them.': 'Die Farben, die in deinem Drucker geladen sind. Daraus werden die Vorschläge unten erstellt.',
-    'I have the Full Spectrum pack (CMY + White/Gray)': 'Ich habe das Full-Spectrum-Set (CMY + Weiß/Grau)', 'I have the Full Spectrum pack (CMY + White/Gray/Black)': 'Ich habe das Full-Spectrum-Set (CMY + Weiß/Grau/Schwarz)', 'CMY + Black': 'CMY + Schwarz', 'Slicer template (.3mf)': 'Slicer-Vorlage (.3mf)', 'Slicer profile in the 3MF': 'Slicer-Profil in der 3MF', 'printer, process, filaments and real mix colors: nothing to set up in Orca': 'Drucker, Prozess, Filamente und echte Mischfarben: in Orca nichts mehr einzurichten', 'None (model only)': 'Keins (nur Modell)', 'Snapmaker U1 · OrcaSlicer 2.6 (built in)': 'Snapmaker U1 · OrcaSlicer 2.6 (eingebaut)', 'Own template (.3mf)': 'Eigene Vorlage (.3mf)', 'Load a project saved in your Orca as template.': 'Ein in deinem Orca gespeichertes Projekt als Vorlage laden.', 'a project saved in your Orca: printer, process, filaments and mixed-color slots': 'ein in deinem Orca gespeichertes Projekt: Drucker, Prozess, Filamente und Mischfarben-Plätze', 'Remove': 'Entfernen', 'No template: the 3MF has plain filament slots, mix colors as extra filaments.': 'Keine Vorlage: Die 3MF hat einfache Filament-Plätze, Mischfarben als zusätzliche Filamente.', 'Recommended for this area': 'Empfohlen für dieses Gebiet', 'The 4 filament colors that match the satellite photo best (shadows taken out). Buy or load these for the most natural look.': 'Die 4 Filamentfarben, die am besten zum Satellitenbild passen (ohne Schatten). Für den natürlichsten Look diese kaufen bzw. einlegen.', 'The filament colors that match the satellite photo best (shadows taken out), one per filament that is on. Buy or load these for the most natural look.': 'Die Filamentfarben, die am besten zum Satellitenbild passen (ohne Schatten), eine pro eingeschaltetem Filament. Für den natürlichsten Look diese kaufen bzw. einlegen.', 'At least 2 filaments must stay on.': 'Mindestens 2 Filamente müssen an bleiben.', 'Recalculate colors': 'Farben neu berechnen', 'Filament usage & swaps': 'Filamentverbrauch & Wechsel', 'MultiACE optimizer · 2+2+1+1': 'MultiACE-Optimierer · 2+2+1+1', 'ACE slots 1–2 → Head 1 · slots 3–4 → Head 2 · Heads 3–4 direct.': 'ACE-Plätze 1–2 → Kopf 1 · Plätze 3–4 → Kopf 2 · Köpfe 3–4 direkt.', 'Load terrain to optimize filament placement.': 'Gelände laden, um die Filamentzuordnung zu optimieren.', 'Enable exactly six custom filaments for this configuration.': 'Genau sechs eigene Filamente für diese Konfiguration aktivieren.', 'More than six printable filaments: remove extra custom-color slots first.': 'Mehr als sechs druckbare Filamente: zuerst zusätzliche eigene Farbplätze entfernen.', 'Connection': 'Anschluss', 'Recommended filament': 'Empfohlenes Filament', 'Est. ACE changes': 'Gesch. ACE-Wechsel', 'Head 1': 'Kopf 1', 'Head 2': 'Kopf 2', 'Head 3': 'Kopf 3', 'Head 4': 'Kopf 4', 'ACE slot 1': 'ACE-Platz 1', 'ACE slot 2': 'ACE-Platz 2', 'ACE slot 3': 'ACE-Platz 3', 'ACE slot 4': 'ACE-Platz 4', 'Direct feed': 'Direktzufuhr', 'All 45 pairings compared using layer occupancy. Initial loads excluded; direct-head changes cost zero ACE swaps. The estimate assumes one visit per filament per layer; mixed sublayers and slicer ordering can increase actual changes. Buildings and label text excluded. Recommendation only: keep the current color IDs and map them to these feeds in your slicer/MultiACE configuration.': 'Alle 45 Paarungen anhand der Schichten verglichen. Erstbeladung nicht gezählt; direkte Kopfwechsel verursachen keine ACE-Wechsel. Geschätzt mit einem Besuch je Filament und Schicht; Misch-Teilschichten und Slicer-Reihenfolge können die tatsächlichen Wechsel erhöhen. Gebäude und Schrift ausgenommen. Nur Empfehlung: aktuelle Farb-IDs beibehalten und im Slicer/MultiACE diesen Zuführungen zuordnen.', 'Load terrain to estimate filament usage.': 'Gelände laden, um den Filamentverbrauch zu schätzen.', 'Waiting for satellite imagery…': 'Warte auf Satellitenbilder…', 'Filament': 'Filament', 'Est. swaps': 'Gesch. Wechsel', 'Layers': 'Schichten', 'Volume': 'Volumen', 'Least swaps first. Estimated entries into each tool, assuming one visit per tool per layer (initial tool excluded). Mix components are counted separately. Volume is solid geometry, not slicer consumption. Label text included; buildings excluded. Actual swaps depend on slicer settings.': 'Wenigste Wechsel zuerst. Geschätzte Einwechselungen je Tool bei einem Besuch pro Tool und Schicht (Starttool ausgenommen). Mischkomponenten werden einzeln gezählt. Volumen ist Modellvolumen, nicht Slicer-Verbrauch. Gebäude und Schrift ausgenommen. Tatsächliche Wechsel hängen vom Slicer ab.', 'Looks at the satellite photo and picks the mix colors (and their ratios) that get the most out of your filaments.': 'Schaut sich das Satellitenbild an und wählt die Mischfarben (und ihre Verhältnisse), die das Beste aus deinen Filamenten herausholen.', 'Recalculating colors…': 'Farben werden neu berechnet…', 'With the Full Spectrum pack the mixes come from the pack.': 'Mit dem Full-Spectrum-Set kommen die Mischungen aus dem Set.', 'Use this filament': 'Dieses Filament verwenden', 'Use these filaments': 'Diese Filamente verwenden', 'Pack': 'Set', 'White Edition': 'White Edition', 'Gray Edition': 'Gray Edition',
+    'I have the Full Spectrum pack (CMY + White/Gray)': 'Ich habe das Full-Spectrum-Set (CMY + Weiß/Grau)', 'I have the Full Spectrum pack (CMY + White/Gray/Black)': 'Ich habe das Full-Spectrum-Set (CMY + Weiß/Grau/Schwarz)', 'CMY + Black': 'CMY + Schwarz', 'Slicer template (.3mf)': 'Slicer-Vorlage (.3mf)', 'Slicer profile in the 3MF': 'Slicer-Profil in der 3MF', 'printer, process, filaments and real mix colors: nothing to set up in Orca': 'Drucker, Prozess, Filamente und echte Mischfarben: in Orca nichts mehr einzurichten', 'None (model only)': 'Keins (nur Modell)', 'Snapmaker U1 · OrcaSlicer 2.6 (built in)': 'Snapmaker U1 · OrcaSlicer 2.6 (eingebaut)', 'Own template (.3mf)': 'Eigene Vorlage (.3mf)', 'Load a project saved in your Orca as template.': 'Ein in deinem Orca gespeichertes Projekt als Vorlage laden.', 'a project saved in your Orca: printer, process, filaments and mixed-color slots': 'ein in deinem Orca gespeichertes Projekt: Drucker, Prozess, Filamente und Mischfarben-Plätze', 'Remove': 'Entfernen', 'No template: the 3MF has plain filament slots; mixes are placeholders only. Select the built-in U1 or your own template for actual mix recipes.': 'Keine Vorlage: Die 3MF hat einfache Filament-Plätze, Mischfarben als zusätzliche Filamente.', 'Recommended for this area': 'Empfohlen für dieses Gebiet', 'The 4 filament colors that match the satellite photo best (shadows taken out). Buy or load these for the most natural look.': 'Die 4 Filamentfarben, die am besten zum Satellitenbild passen (ohne Schatten). Für den natürlichsten Look diese kaufen bzw. einlegen.', 'The filament colors that match the satellite photo best (shadows taken out), one per filament that is on. Buy or load these for the most natural look.': 'Die Filamentfarben, die am besten zum Satellitenbild passen (ohne Schatten), eine pro eingeschaltetem Filament. Für den natürlichsten Look diese kaufen bzw. einlegen.', 'At least 2 filaments must stay on.': 'Mindestens 2 Filamente müssen an bleiben.', 'Recalculate colors': 'Farben neu berechnen', 'Filament usage & swaps': 'Filamentverbrauch & Wechsel', 'MultiACE optimizer · 2+2+1+1': 'MultiACE-Optimierer · 2+2+1+1', 'ACE slots 1–2 → Head 1 · slots 3–4 → Head 2 · Heads 3–4 direct.': 'ACE-Plätze 1–2 → Kopf 1 · Plätze 3–4 → Kopf 2 · Köpfe 3–4 direkt.', 'Load terrain to optimize filament placement.': 'Gelände laden, um die Filamentzuordnung zu optimieren.', 'Enable exactly six custom filaments for this configuration.': 'Genau sechs eigene Filamente für diese Konfiguration aktivieren.', 'More than six printable filaments: remove extra custom-color slots first.': 'Mehr als sechs druckbare Filamente: zuerst zusätzliche eigene Farbplätze entfernen.', 'Connection': 'Anschluss', 'Recommended filament': 'Empfohlenes Filament', 'Est. ACE changes': 'Gesch. ACE-Wechsel', 'Head 1': 'Kopf 1', 'Head 2': 'Kopf 2', 'Head 3': 'Kopf 3', 'Head 4': 'Kopf 4', 'ACE slot 1': 'ACE-Platz 1', 'ACE slot 2': 'ACE-Platz 2', 'ACE slot 3': 'ACE-Platz 3', 'ACE slot 4': 'ACE-Platz 4', 'Direct feed': 'Direktzufuhr', 'All 45 pairings compared using layer occupancy. Initial loads excluded; direct-head changes cost zero ACE swaps. The estimate assumes one visit per filament per layer; mixed sublayers and slicer ordering can increase actual changes. Buildings and label text excluded. Recommendation only: keep the current color IDs and map them to these feeds in your slicer/MultiACE configuration.': 'Alle 45 Paarungen anhand der Schichten verglichen. Erstbeladung nicht gezählt; direkte Kopfwechsel verursachen keine ACE-Wechsel. Geschätzt mit einem Besuch je Filament und Schicht; Misch-Teilschichten und Slicer-Reihenfolge können die tatsächlichen Wechsel erhöhen. Gebäude und Schrift ausgenommen. Nur Empfehlung: aktuelle Farb-IDs beibehalten und im Slicer/MultiACE diesen Zuführungen zuordnen.', 'Load terrain to estimate filament usage.': 'Gelände laden, um den Filamentverbrauch zu schätzen.', 'Waiting for satellite imagery…': 'Warte auf Satellitenbilder…', 'Filament': 'Filament', 'Est. swaps': 'Gesch. Wechsel', 'Layers': 'Schichten', 'Volume': 'Volumen', 'Least swaps first. Estimated entries into each tool, assuming one visit per tool per layer (initial tool excluded). Mix components are counted separately. Volume is solid geometry, not slicer consumption. Label text included; buildings excluded. Actual swaps depend on slicer settings.': 'Wenigste Wechsel zuerst. Geschätzte Einwechselungen je Tool bei einem Besuch pro Tool und Schicht (Starttool ausgenommen). Mischkomponenten werden einzeln gezählt. Volumen ist Modellvolumen, nicht Slicer-Verbrauch. Gebäude und Schrift ausgenommen. Tatsächliche Wechsel hängen vom Slicer ab.', 'Looks at the satellite photo and picks the mix colors (and their ratios) that get the most out of your filaments.': 'Schaut sich das Satellitenbild an und wählt die Mischfarben (und ihre Verhältnisse), die das Beste aus deinen Filamenten herausholen.', 'Recalculating colors…': 'Farben werden neu berechnet…', 'With the Full Spectrum pack the mixes come from the pack.': 'Mit dem Full-Spectrum-Set kommen die Mischungen aus dem Set.', 'Use this filament': 'Dieses Filament verwenden', 'Use these filaments': 'Diese Filamente verwenden', 'Pack': 'Set', 'White Edition': 'White Edition', 'Gray Edition': 'Gray Edition',
     'Suggestions': 'Vorschläge', 'Load terrain to see the suggestions.': 'Lade das Gelände, um die Vorschläge zu sehen.', 'Smooth gradient': 'Weicher Verlauf',
     'Natural terrain colors mixed from the pack.': 'Natürliche Geländefarben, aus dem Set gemischt.', 'Your colors with mixed transitions. The slicer mixes them.': 'Deine Farben mit gemischten Übergängen. Der Slicer mischt sie.',
     'Real colors from satellite imagery, mixed from the pack.': 'Echte Farben aus dem Satellitenbild, aus dem Set gemischt.', 'Real colors from satellite imagery, using your colors and their mixes.': 'Echte Farben aus dem Satellitenbild, aus deinen Farben und ihren Mischungen.', 'Real colors from satellite imagery, printed with exactly your filaments.': 'Echte Farben aus dem Satellitenbild, gedruckt mit genau deinen Filamenten.', 'Only my filaments (no mix colors to set up in the slicer)': 'Nur meine Filamente (keine Mischfarben im Slicer einrichten)',
@@ -3853,7 +3852,7 @@ function vegTint(px) {
   }
   return out;
 }
-const optSig = use => use.map(f => f.id + f.color.toLowerCase()).join(',');
+const optSig = use => use.map(f => f.id+':'+f.tool+':'+f.color.toLowerCase()).join(',');
 const optMixes = use => { const o = COL.simple && COL.simple.opt; return o && o.sig === optSig(use) && o.mixes.length ? o.mixes : null; };
 function optimizeMixes(px, use, cap) {
   const cen = kmeans(px, 24), tot = cen.reduce((s, c) => s + c[3], 0) || 1, P = cen.map(c => ({ lab: rgb2lab(c[0], c[1], c[2]), w: c[3] / tot }));
@@ -3903,13 +3902,13 @@ function realCells(p, m) {
   // most used mixes: main + mixes + custom-color slots never exceed MAX_SLOTS, and with a slicer template the
   // mixes also fit its mix slots
   const baseIds = cand.filter(c => COL.mode === 'fs' ? c.base : !c.mix).map(c => c.id);
-  const mainCount = COL.mode === 'fs' ? 4 : pal.fils.length;
+  const mainCount = COL.mode === 'fs' ? 4 : Math.max(4,...pal.fils.map(f=>f.tool));
   let mixCap = Math.min(MAX_SLOTS - mainCount - extraSlots(), Math.max(0, (COL.maxCols | 0) - mainCount));
   const at = activeTpl(); if (at) mixCap = Math.min(mixCap, at.cfg.filament_is_mixed.filter(tplIsMix).length);
   const keep = new Set([...baseIds, ...[...cnt].filter(e => !baseIds.includes(e[0])).sort((a, b) => b[1] - a[1]).slice(0, Math.max(0, mixCap)).map(e => e[0])]);
   if (keep.size < cnt.size) C = quantizeReal(rpx, lab.filter(q => keep.has(q.id)), cw, ch);
   if (COL.cleanup > 0) { majority(C, cw, ch, Math.min(2, COL.cleanup)); removeSmall(C, cw, ch, Math.round((0.35 * COL.cleanup / Math.max(m.dx, m.dy)) ** 2)); }
-  const used = new Set(C); let t0 = Math.max(0, ...pal.fils.map(f => f.tool));
+  const used = new Set(C); let t0 = Math.max(4, ...pal.fils.map(f => f.tool));
   state.virt = cand.filter(c => c.mix && used.has(c.id)).map(c => ({ id: c.id, name: c.name, color: c.color, tool: ++t0, mix: true, mixOf: c.mixOf, t: c.t }));
   return C;
 }
@@ -4282,8 +4281,8 @@ function colorCfg(p, m) {
     rockFil: im === 'bands' ? +A.rock : -1, slopeDeg: Cu.slopeDeg, skin: Math.max(0.2, COL.skin), realContours: COL.realContours };
   state.virt = [];
   if (im === 'bands' && COL.mode !== 'four' && COL.gSteps > 0 && COL.blendM > 0) {
-    const sb = cfg.bands.slice().sort((a, b) => a.upTo - b.upTo), edges = Math.max(1, sb.filter((b, k) => k > 0 && b.fil !== sb[k - 1].fil).length), free = MAX_SLOTS - Cu.fils.length - extraSlots();
-    const ex = expandBands(cfg.bands, Math.max(0, Math.min(10, COL.gSteps | 0, Math.floor(free / edges))), +COL.blendM, Cu.fils, Math.max(0, ...Cu.fils.map(f => f.tool)) + 1);
+    const sb = cfg.bands.slice().sort((a, b) => a.upTo - b.upTo), edges = Math.max(1, sb.filter((b, k) => k > 0 && b.fil !== sb[k - 1].fil).length), free = MAX_SLOTS - Math.max(4,...Cu.fils.map(f=>f.tool)) - extraSlots();
+    const ex = expandBands(cfg.bands, Math.max(0, Math.min(10, COL.gSteps | 0, Math.floor(free / edges))), +COL.blendM, Cu.fils, Math.max(4, ...Cu.fils.map(f => f.tool)) + 1);
     cfg.bands = ex.bands; state.virt = ex.virt;
   }
   if (cfg.mode === 'real') { if (state.img) cfg.cellColors = realCells(p, m); else { cfg.mode = 'contour'; cfg.terrainFil = +A.core; } }
@@ -4374,24 +4373,59 @@ function applyExpert() {
   if (!EXPERT) { queueSuggestions(true); if (state.dem) schedule(); }
 }
 $('expert').addEventListener('change', () => { EXPERT = $('expert').checked; try { localStorage.setItem('landscapeMakerExpert', EXPERT ? '1' : '0'); } catch (e) {} applyExpert(); });
+// Library colors retain their IDs when the four physical slots are swapped.
+function normalizeHeadOrder(S){
+  const n=S.fils.length,valid=id=>Number.isInteger(id)&&id>=1&&id<=n;
+  const seen=new Set(),out=[];
+  const old=Array.isArray(S.headOrder)?S.headOrder:S.fils.map((f,i)=>f[2]?0:i+1).filter(Boolean).slice(0,4);
+  for(let i=0;i<4;i++){const id=+old[i];if(valid(id)&&!seen.has(id)){out.push(id);seen.add(id);}else out.push(0);}
+  for(let i=1;seen.size<2&&i<=n;i++)if(!seen.has(i)){out[out.indexOf(0)]=i;seen.add(i);}
+  S.headOrder=out;return out;
+}
+function headPalette(S,pack){
+  if(S.fs)return pack.map((f,i)=>({id:i+1,name:f[0],color:f[1],tool:i+1,real:true}));
+  return normalizeHeadOrder(S).flatMap((id,i)=>id?[{id,name:S.fils[id-1][0],color:S.fils[id-1][1],tool:i+1,real:true}]:[]);
+}
+function assignHead(S,head,id){
+  const order=normalizeHeadOrder(S).slice(),other=id?order.indexOf(id):-1;
+  if(other>=0&&other!==head)order[other]=order[head];
+  order[head]=id;
+  if(order.filter(Boolean).length<2)return false;
+  S.headOrder=order;return true;
+}
+function removeLibraryColor(S,index){
+  const id=index+1,order=normalizeHeadOrder(S);
+  if(order.includes(id)&&order.filter(Boolean).length<=2)return false;
+  S.fils.splice(index,1);S.headOrder=order.map(x=>x===id?0:x>id?x-1:x);return true;
+}
+function renderHeadSlots(){
+  const S=COL.simple,box=$('sHeadRows');box.innerHTML='';
+  const order=normalizeHeadOrder(S),src=S.fs?S_FS[S.ed]:S.fils;
+  for(let i=0;i<4;i++){
+    const sel=mk('select'),id=S.fs?i+1:order[i];if(!S.fs)sel.add(new Option('Empty',0));
+    src.forEach((f,j)=>sel.add(new Option(f[0]+' · '+f[1],j+1)));
+    sel.value=id;sel.disabled=S.fs;
+    const sw=mk('span',{style:'display:inline-block;width:16px;height:16px;border:1px solid var(--line);border-radius:3px;background:'+(id?src[id-1][1]:'transparent')});
+    sel.addEventListener('change',()=>{if(!assignHead(S,i,+sel.value)){sel.value=id;setStatus('Keep at least two print heads assigned.',true);return;}simplePaletteChanged();});
+    box.append(mk('div',{className:'row'},mk('label',{textContent:'Head '+(i+1)+' · T'+(i+1)}),mk('div',{style:'display:flex;align-items:center;gap:6px'},sw,sel)));
+  }
+}
 function renderSimpleFils() {
   const S = COL.simple, box = $('sFils'); box.innerHTML = '';
-  const list = S.fs ? S_FS[S.ed] : S.fils;
+  const list = S.fs ? S_FS[S.ed] : S.fils, order=normalizeHeadOrder(S);
+  renderHeadSlots();
   list.forEach((f, i) => {
     const col = mk('input', { type: 'color', value: f[1], disabled: S.fs }), nm = mk('input', { type: 'text', value: f[0], disabled: S.fs, placeholder: 'Filament name' });
     const setCol = () => { if (COL.simple.fs || COL.simple.fils[i][1] === col.value) return; COL.simple.fils[i][1] = col.value; COL.simple.fils[i][0] = colorName(hex2rgb(col.value)); nm.value = COL.simple.fils[i][0]; saveCOL(); queueSuggestions(true); refreshPick(); };
-    col.addEventListener('input', setCol); col.addEventListener('change', setCol);
+    col.addEventListener('input', setCol); col.addEventListener('change', () => {setCol();renderHeadSlots();});
     nm.addEventListener('input', () => { COL.simple.fils[i][0] = nm.value; saveCOL(); });
-    nm.addEventListener('change', () => { queueSuggestions(true); refreshPick(); });
-    const on = mk('input', { type: 'checkbox', checked: S.fs || !f[2], disabled: S.fs, title: 'Use this filament' });
-    on.addEventListener('change', () => {
-      if (!on.checked && COL.simple.fils.filter(x => !x[2]).length <= 2) { on.checked = true; setStatus('At least 2 filaments must stay on.', true); return; }
-      COL.simple.fils[i][2] = !on.checked; saveCOL(); renderSimpleFils(); queueSuggestions(true); refreshPick();
-    });
-    const row = mk('div', { className: 'sfil' + (!S.fs && f[2] ? ' off' : '') }, on, col, nm, mk('span', { className: 't', textContent: 'T' + (i + 1) }));
+    nm.addEventListener('change', () => { renderHeadSlots();queueSuggestions(true); refreshPick(); });
+    const head=S.fs?i:order.indexOf(i+1);
+    const indicator=mk('span',{textContent:head>=0?'●':'○',title:head>=0?'Loaded in head '+(head+1):'Not assigned'});
+    const row=mk('div',{className:'sfil'+(head<0?' off':'')},indicator,col,nm,mk('span',{className:'t',textContent:head>=0?'T'+(head+1):'—'}));
     if (!S.fs) {
-      const del = mk('button', {type: 'button', className: 'ib x', textContent: '×', title: 'Remove filament', disabled: list.length <= 2 || (!f[2] && list.filter(x => !x[2]).length <= 2)});
-      del.addEventListener('click', () => { if (S.fs || list.length <= 2 || (!f[2] && list.filter(x => !x[2]).length <= 2)) return; S.fils.splice(i, 1); for (const key of ['labelFil', 'cpoiFil']) { if (+COL[key] === i + 1) COL[key] = 'auto'; else if (+COL[key] > i + 1) COL[key] = +COL[key] - 1; } simplePaletteChanged(); });
+      const del = mk('button', {type: 'button', className: 'ib x', textContent: '×', title: 'Remove filament', disabled: list.length<=2 || (head>=0&&order.filter(Boolean).length<=2)});
+      del.addEventListener('click', () => { if(S.fs||list.length<=2||!removeLibraryColor(S,i))return; for (const key of ['labelFil', 'cpoiFil']) { if (+COL[key] === i + 1) COL[key] = 'auto'; else if (+COL[key] > i + 1) COL[key] = +COL[key] - 1; } simplePaletteChanged(); });
       row.append(del);
     }
     box.append(row);
@@ -4421,7 +4455,7 @@ $('sOpt').addEventListener('click', async () => {
     const p = params(), m = state.lastModel || computeModel(p, state.dem, featsFor(), Math.max(p.printW / 110, p.pitch));
     const pal = PAL(), isBlue = f => { const q = rgb2lab(...hex2rgb(f.color)); return q[2] < -20 && -q[2] > Math.abs(q[1]); };
     let use = pal.fils.filter(f => f.real); const land = use.filter(f => !(f.id === +pal.asg.water && isBlue(f))); if (land.length >= 2) use = land;
-    let cap = MAX_SLOTS - pal.fils.length - extraSlots(); const at = activeTpl(); if (at) cap = Math.min(cap, at.cfg.filament_is_mixed.filter(tplIsMix).length);
+    let cap = MAX_SLOTS - Math.max(4,...pal.fils.map(f=>f.tool)) - extraSlots(); const at = activeTpl(); if (at) cap = Math.min(cap, at.cfg.filament_is_mixed.filter(tplIsMix).length);
     const mixes = optimizeMixes(vegTint(realPixels(p, m)), use, Math.max(0, cap));
     COL.simple.opt = { sig: optSig(use), mixes }; saveCOL(); renderSimpleFils(); colorsChanged(true); queueSuggestions(true);
     setStatus(`Colors recalculated: ${mixes.length} mix colors picked for your ${use.length} filaments.`);
@@ -4431,7 +4465,7 @@ let pickTimer; function refreshPick() { clearTimeout(pickTimer); pickTimer = set
 // the 4 suggestions: each one is a full color setup (mode, palette, assignments) applied to COL
 function suggestionList() {
   const S = COL.simple, src = S.fs ? S_FS[S.ed] : S.fils, m = state.lastModel, lo = m ? m.hmin : 350, hi = m ? m.hmax : 1450;
-  const F = src.map((f, i) => ({ id: i + 1, name: f[0], color: f[1], tool: i + 1, real: true, off: !S.fs && f[2] })).filter(f => !f.off);   // switched-off filaments: not used, tool numbers stay
+  const F = headPalette(S,S_FS[S.ed]); // only colors assigned to heads, with physical T1–T4 IDs
   const rgb = f => hex2rgb(f.color), lum = f => { const [r, g, b] = rgb(f); return 0.299 * r + 0.587 * g + 0.114 * b; };
   const satu = f => { const c = rgb(f); return Math.max(...c) - Math.min(...c); }, blue = f => { const [r, g, b] = rgb(f); return b - Math.max(r, g) + (g > r ? (g - r) / 3 : 0); };
   const byLum = F.slice().sort((a, b) => lum(a) - lum(b)), dark = byLum[0], light = byLum[F.length - 1];
@@ -4577,9 +4611,9 @@ async function updateRecommendation(p, m) {
   if (EXPERT) return;
   try {
     await ensureImagery();
-    const key = [state.img.key, p.lat, p.lon, p.areaKm, terrainModifierKey(p), COL.shade, COL.blur, COL.autoLevels, COL.simple.noMix, COL.simple.fils.map(f => f[2] ? 0 : 1).join('')].join('|');
+    const key = [state.img.key, p.lat, p.lon, p.areaKm, terrainModifierKey(p), COL.shade, COL.blur, COL.autoLevels, COL.simple.noMix, normalizeHeadOrder(COL.simple).join(',')].join('|');
     if (key === recKey) return; recKey = key;
-    const { pick } = recommendFilaments(realPixels(p, m), Math.max(2, COL.simple.fils.filter(f => !f[2]).length), !COL.simple.noMix);
+    const { pick } = recommendFilaments(realPixels(p, m), normalizeHeadOrder(COL.simple).filter(Boolean).length, !COL.simple.noMix);
     recPick = pick.filter(Boolean);
     const box = $('sRecList'); box.innerHTML = '';
     for (const r of recPick) box.append(mk('div', { className: 'rec' }, mk('i', { style: 'background:' + r.hex }), mk('span', { textContent: r.name }), mk('small', { textContent: Math.round(r.share * 100) + ' %' })));
@@ -4588,7 +4622,7 @@ async function updateRecommendation(p, m) {
 }
 $('sRecUse').addEventListener('click', () => {
   if (!recPick) return;
-  let j = 0; COL.simple.fils = COL.simple.fils.map(f => f[2] ? f : (recPick[j] ? [recPick[j].name, recPick[j++].hex] : f)); COL.simple.fs = false; saveCOL();   // fill the filaments that are on
+  let j=0;for(const id of normalizeHeadOrder(COL.simple))if(id&&recPick[j]){COL.simple.fils[id-1]=[recPick[j].name,recPick[j].hex];j++;}COL.simple.fs=false;delete COL.simple.opt;saveCOL();   // fill the filaments that are on
   renderSimpleFils(); queueSuggestions(true); applySuggestion(suggestionList().findIndex(o => o.title === 'Satellite colors'));
 });
 function applySuggestion(k) {
@@ -4862,82 +4896,22 @@ function estimateFilamentUsage(p, m, plan, A, physical, components, tm=null) {
   const total=list.reduce((sum,row)=>sum+row.vol,0);
   return list.map(({diff, ...row})=>({...row, share:total ? row.vol/total : 0})).sort((a,b)=>a.swaps-b.swaps || a.layers-b.layers || a.vol-b.vol || a.tool-b.tool);
 }
-// Minimum same-nozzle changes for a pair under the one-visit-per-filament-per-layer model.
-// DP remembers which filament remains loaded across layers where this head is idle.
-function acePairCost(a,b) {
-  let endA=Infinity, endB=Infinity, started=false, overlap=0;
-  for(let i=0;i<Math.max(a.length,b.length);i++) {
-    const x=!!a[i], y=!!b[i];
-    if(!x && !y) continue;
-    if(x && y) overlap++;
-    if(!started) { endA=x ? (y?1:0) : Infinity; endB=y ? (x?1:0) : Infinity; started=true; continue; }
-    const aa=endA, bb=endB;
-    if(x && y) { endA=Math.min(aa+2,bb+1); endB=Math.min(aa+1,bb+2); }
-    else if(x) { endA=Math.min(aa,bb+1); endB=Infinity; }
-    else { endB=Math.min(bb,aa+1); endA=Infinity; }
+function renderMixRecipes(){
+  const box=$('sMixRows');box.innerHTML='';
+  if(COL.mode==='fs'){box.textContent='Full Spectrum pack: recipes use the fixed pack order above.';return;}
+  const rows=state.virt.filter(f=>f.mixOf);
+  if(!rows.length){box.textContent='No mixed colors used.';return;}
+  const table=mk('table'),h=mk('tr');
+  for(const name of ['Mix','Head / filament recipe'])h.append(mk('th',{textContent:name}));table.append(h);
+  for(const f of rows){const a=PAL().fils.find(x=>x.id===f.mixOf[0]),b=PAL().fils.find(x=>x.id===f.mixOf[1]);if(!a||!b)continue;
+    table.append(mk('tr',{},mk('td',{},mk('i',{style:'background:'+f.color}),'T'+f.tool),mk('td',{textContent:'T'+a.tool+' '+a.name+' '+Math.round((1-f.t)*100)+'% + T'+b.tool+' '+b.name+' '+Math.round(f.t*100)+'%'})));
   }
-  return {swaps:started?Math.min(endA,endB):0, overlap};
+  box.append(table,mk('div',{className:'hint',textContent:'Virtual mix slots reference the selected physical filament IDs. Use a compatible slicer template to export actual recipes.'}));
 }
-// Enumerate assignments to the six physical positions, including empty slots.
-// Compare swap count first; equally good layouts keep the previous slot order.
-function optimizeAce(rows,previous=[]){
-  const F=rows.filter(r=>r.layers>0).sort((a,b)=>a.tool-b.tool);
-  if(!F.length||F.length>6)return null;
-  const active=F.length;
-  while(F.length<6)F.push(null);
-  const id=f=>f?f.tool+':'+String(f.color).toLowerCase():'empty';
-  const zero={swaps:0,overlap:0},cost=Array.from({length:6},()=>Array(6).fill(zero));
-  for(let i=0;i<6;i++)for(let j=i+1;j<6;j++)if(F[i]&&F[j])cost[i][j]=cost[j][i]=acePairCost(F[i].occupied,F[j].occupied);
-  let best=null,evaluated=0;const order=[];
-  function walk(mask){
-    if(order.length===6){
-      evaluated++;
-      const slots=order.map(i=>F[i]),a=cost[order[0]][order[1]],b=cost[order[2]][order[3]];
-      const score=a.swaps+b.swaps,peak=Math.max(a.swaps,b.swaps),overlap=a.overlap+b.overlap;
-      const moved=previous.length===6?slots.reduce((n,f,i)=>n+(id(f)!==previous[i]),0):0;
-      const heads=Number(!!(slots[0]||slots[1]))+Number(!!(slots[2]||slots[3]))+Number(!!slots[4])+Number(!!slots[5]);
-      const direct=(slots[4]?.layers||0)+(slots[5]?.layers||0);
-      const rank=[score,peak,overlap,-heads,moved,-direct];
-      const better=!best||rank.some((v,i)=>v<best.rank[i]&&rank.slice(0,i).every((x,j)=>x===best.rank[j]));
-      if(better)best={score,peak,overlap,slots,pairs:[{...a,filaments:slots.slice(0,2)},{...b,filaments:slots.slice(2,4)}],direct:slots.slice(4),rank,layout:slots.map(id)};
-      return;
-    }
-    let emptySeen=false;
-    for(let i=0;i<6;i++)if(!(mask&(1<<i))){
-      if(!F[i]){if(emptySeen)continue;emptySeen=true;}
-      order.push(i);walk(mask|(1<<i));order.pop();
-    }
-  }
-  walk(0);return {...best,evaluated,active};
-}
-let lastAceLayout=[];
-function renderAce(rows){
-  const box=$('sAceList');box.innerHTML='';
-  const active=rows.filter(r=>r.layers>0);
-  if(active.length>6){box.textContent=active.length+' physical filaments used; this setup supports six. Reduce the number of colors or standalone custom colors.';return;}
-  const best=optimizeAce(active,lastAceLayout);
-  if(!best){box.textContent='No printable filaments detected yet.';return;}
-  lastAceLayout=best.layout;
-  const table=mk('table'),head=mk('tr');
-  for(const name of ['Connection','Recommended filament','Est. ACE changes'])head.append(mk('th',{textContent:name}));
-  table.append(head);
-  function slot(f,connection,changes){
-    let name;
-    if(f){const auto=colorName(hex2rgb(f.color)),title=f.name.toLowerCase()===auto.toLowerCase()?auto:auto+' ('+f.name+')';
-      name=mk('td',{},mk('span',{className:'ace-slot'},mk('i',{style:'background:'+f.color}),'T'+f.tool+' '+title));
-    }else name=mk('td',{textContent:'Empty / not needed'});
-    table.append(mk('tr',{},mk('td',{},...connection),name,mk('td',{textContent:changes})));
-  }
-  best.pairs.forEach((p,h)=>p.filaments.forEach((f,i)=>slot(f,[mk('span',{textContent:'ACE slot '+(h*2+i+1)}),mk('br'),mk('small',{textContent:'Head '+(h+1)})],i===0?String(p.swaps):'—')));
-  best.direct.forEach((f,i)=>slot(f,[mk('span',{textContent:'Head '+(i+3)}),mk('br'),mk('small',{textContent:'Direct feed'})],f?'0':'—'));
-  box.append(mk('div',{className:'ace-stat'},mk('span',{textContent:best.active+' / 6 physical filaments · Est. ACE changes'}),': ',mk('b',{textContent:String(best.score)})),table,
-    mk('div',{className:'hint',textContent:'All '+best.evaluated+' distinct slot arrangements compared using layer occupancy. Equal-cost arrangements prefer the previous layout. Empty slots are optional. Initial loads and direct-head changes cost zero ACE swaps. Mixed sublayers and slicer ordering can increase actual changes. Label included; buildings excluded. Recommendation only: keep tool IDs and map them in Orca/MultiACE.'}));
-}
-
 function renderFilamentUsage(p,m,plan,A,tm=null) {
   if (EXPERT) return;
   const box=$('sUsageList'); box.innerHTML='';
-  if (imode()==='real' && !state.img) { box.textContent='Waiting for satellite imagery…'; $('sAceList').textContent='Waiting for satellite imagery…'; return; }
+  if (imode()==='real' && !state.img) { box.textContent='Waiting for satellite imagery…'; $('sMixRows').textContent='Waiting for satellite imagery…'; return; }
   const pal=PAL(), fs=COL.mode==='fs', S=COL.simple;
   const physical=fs ? S_FS[COL.fsEd].map((f,i)=>({name:f[0],color:f[1],tool:i+1})) : pal.fils.map(f=>({name:f.name,color:f.color,tool:f.tool}));
   const components=id=>{
@@ -4950,8 +4924,8 @@ function renderFilamentUsage(p,m,plan,A,tm=null) {
   // Standalone custom label/POI colors can have their own physical placeholder tool.
   if(!fs) for(const f of state.virt) if(!f.mixOf && !f.mix && !physical.some(x=>x.tool===f.tool)) physical.push({name:f.name,color:f.color,tool:f.tool});
   const rows=estimateFilamentUsage(p,m,plan,A,physical,components,tm);
-  if(!rows.length) { box.textContent='Load terrain to estimate filament usage.'; $('sAceList').textContent='Load terrain to optimize filament placement.'; return; }
-  renderAce(rows);
+  if(!rows.length) { box.textContent='Load terrain to estimate filament usage.'; $('sMixRows').textContent='Load terrain to calculate mixes.'; return; }
+  renderMixRecipes();
   const table=mk('table'), head=mk('tr');
   for(const name of ['Filament','Est. swaps','Layers','Volume']) head.append(mk('th',{textContent:name}));
   table.append(head);
@@ -4975,7 +4949,7 @@ async function rebuildPreview() {
   const maxV = 260000; const pp = Math.max(p.pitch, Math.sqrt(p.printW * p.printD / maxV));
   const m = computeModel(p, state.dem, featsFor(), pp); state.lastModel = m;
   const plan = makePlan(p, m, colorCfg(p, m));
-  try { renderFilamentUsage(p,m,plan,asgIds(),tm); } catch(e) { console.warn('filament usage estimate',e); $('sUsageList').textContent='Load terrain to estimate filament usage.'; $('sAceList').textContent='Load terrain to optimize filament placement.'; }
+  try { renderFilamentUsage(p,m,plan,asgIds(),tm); } catch(e) { console.warn('filament usage estimate',e); $('sUsageList').textContent='Load terrain to estimate filament usage.'; $('sMixRows').textContent='Load terrain to calculate mixes.'; }
   const { nx, ny, xs, ys, Zc, TR, TU, W, TM } = m, N = nx * ny;
   const pos = new Float32Array(N * 3), wat = new Float32Array(N), trl = new Float32Array(N), one = new Float32Array(N).fill(1);
   for (let r = 0; r < ny; r++) for (let c = 0; c < nx; c++) { const i = r * nx + c; pos[i * 3] = xs[c]; pos[i * 3 + 1] = ys[r]; pos[i * 3 + 2] = TM[i] ? TU[i] : Zc[i]; wat[i] = 0; trl[i] = TM[i]; }
@@ -5112,7 +5086,7 @@ async function loadArea() {
     if (seq !== loadSeq) return;
     if (state.img && state.img.tex) state.img.tex.dispose();
     state.dem = dem; waterAreaKey=waterKey(p); state.water=cachedWater(waterAreaKey)||null; state.img=null;state.fitted=false;updateStreamInfo();
-    $('sAceList').textContent='Load terrain to optimize filament placement.';
+    $('sMixRows').textContent='Load terrain to calculate mixes.';
     setStatus('Terrain loaded.');
     await rebuildPreview();
     if ($('bOn').checked) loadBuildings(p);
@@ -5205,7 +5179,7 @@ const tplIsMix = v => v === '1' || v === 1 || v === true;
 function tplInfo() {
   $('tplMode').value = TPL_MODE; $('rowTplFile').classList.toggle('hide', TPL_MODE !== 'own'); $('tplClear').classList.toggle('hide', !TPL);
   const T = activeTpl();
-  if (!T) { $('tplInfo').textContent = TPL_MODE === 'own' ? 'Load a project saved in your Orca as template.' : 'No template: the 3MF has plain filament slots, mix colors as extra filaments.'; return; }
+  if (!T) { $('tplInfo').textContent = TPL_MODE === 'own' ? 'Load a project saved in your Orca as template.' : 'No template: the 3MF has plain filament slots; mixes are placeholders only. Select the built-in U1 or your own template for actual mix recipes.'; return; }
   const c = T.cfg, mixed = c.filament_is_mixed.filter(tplIsMix).length;
   $('tplInfo').textContent = `Template ${T.name}: ${c.printer_settings_id || '?'} · ${c.filament_colour.length - mixed} filaments + ${mixed} mix slots. The 3MF uses its printer, process and filament profiles.`;
 }
@@ -5234,9 +5208,10 @@ function applyTemplate(parts) {
   const set = (key, i, v) => { if (Array.isArray(cfg[key]) && i < cfg[key].length) cfg[key][i] = v; };
   const fs = COL.mode === 'fs', pack = fs ? FS.ED[COL.fsEd].fils : null;
   const physColor = k => fs ? pack[k - 1][1] : (PAL().fils.find(f => f.tool === k) || {}).color;
-  const maxTool = fs ? 4 : Math.max(0, ...PAL().fils.map(f => f.tool));
+  const maxTool = fs ? 4 : Math.max(!EXPERT?4:0, ...PAL().fils.map(f => f.tool));
   if (maxTool > P.length) throw new Error(`the template has ${P.length} filaments, ${maxTool} are needed: select None (model only) or add filaments in Orca and save your own template`);
   for (let k = 1; k <= maxTool; k++) { const c = physColor(k); if (c) { set('filament_colour', P[k - 1], c.toUpperCase()); set('filament_multi_colour', P[k - 1], c.toUpperCase()); } }
+  if(!EXPERT&&P.length===4&&Array.isArray(cfg.filament_map)&&cfg.extruder_type?.length===4){cfg.filament_map_mode='Manual';for(let k=1;k<=4;k++)set('filament_map',P[k-1],String(k));}
   const toolOf = id => (PAL().fils.find(f => f.id === +id) || {}).tool;
   const mixes = new Map(), extras = [];
   for (const x of parts) {
@@ -5247,14 +5222,15 @@ function applyTemplate(parts) {
       color = (FS.gamut(COL.fsEd).find(g => g.recipe === x.recipe) || {}).hex || '#888888';
     } else if (!fs && x.mixOf) {
       const ta = toolOf(x.mixOf[0]), tb = toolOf(x.mixOf[1]);
-      if (ta && tb) { comps = [P[ta - 1], P[tb - 1]]; ratios = [1 - x.t, x.t]; }
+      if (ta && tb && P[ta-1]!==undefined && P[tb-1]!==undefined) { comps = [P[ta - 1], P[tb - 1]]; ratios = [1 - x.t, x.t]; } else throw Error('A mixed color references an unavailable physical filament.');
     }
     if (comps) { const key = comps.join(',') + ':' + ratios.map(r => r.toFixed(2)).join(','); if (!mixes.has(key)) mixes.set(key, { comps, ratios, color, w: 0, parts: [] }); const e = mixes.get(key); e.w += x.body.F.length; e.parts.push(x); }
     else if (fs ? x.tool <= 4 : PAL().fils.some(f => f.tool === x.tool)) x.slot = P[x.tool - 1] + 1;
     else extras.push(x);
   }
-  const list = [...mixes.values()].sort((a, b) => b.w - a.w), slotLab = [];
+  const list = [...mixes.values()].sort((a,b)=>Math.min(...a.parts.map(x=>x.tool))-Math.min(...b.parts.map(x=>x.tool))), slotLab = [];
   for (let k = 1; k <= maxTool; k++) { const c = physColor(k); if (c) slotLab.push({ slot: P[k - 1] + 1, lab: rgb2lab(...hex2rgb(c)) }); }
+  if(!EXPERT&&list.length>M.length)throw Error('Template requires '+list.length+' mix slots for exact recipes; only '+M.length+' available.');
   list.forEach((mx, j) => {
     if (j >= M.length) { extras.push(...mx.parts.map(x => Object.assign(x, { color: mx.color }))); return; }
     const i = M[j];
@@ -5265,6 +5241,7 @@ function applyTemplate(parts) {
     for (const x of mx.parts) x.slot = i + 1;
     slotLab.push({ slot: i + 1, lab: rgb2lab(...hex2rgb(mx.color)) });
   });
+  if(!EXPERT&&P.length===4)notes.push('Physical filament order: '+Array.from({length:4},(_,i)=>'Head '+(i+1)+': '+(PAL().fils.find(f=>f.tool===i+1)?.name||(fs?pack[i][0]:'empty'))).join(' · ')+'. Confirm head routing in Orca before printing.');
   if (list.length > M.length) notes.push(`The template has ${M.length} mix slots, ${list.length} mix colors are used: the ${list.length - M.length} smallest take the nearest color. Save a template with ${list.length} mix slots for all of them.`);
   for (const x of extras) { const L0 = rgb2lab(...hex2rgb(x.color || '#888888')); let b = slotLab[0], bd = Infinity; for (const q of slotLab) { const d = (L0[0] - q.lab[0]) ** 2 + (L0[1] - q.lab[1]) ** 2 + (L0[2] - q.lab[2]) ** 2; if (d < bd) { bd = d; b = q; } } x.slot = b ? b.slot : 1; }
   return { cfg, notes, phys: P.length, mixUsed: Math.min(list.length, M.length) };
@@ -5274,15 +5251,15 @@ $('dl3mf').addEventListener('click', async () => {
     const { p, parts } = await buildExport();
     busy(true, 'Writing 3MF…'); await nextFrame();
     const T=activeTpl();let tr=null,warning='';
-    if(T){try{tr=applyTemplate(parts);}catch(e){warning='Template could not be applied: '+e.message+'. Exported model-only 3MF; select your printer and assign filaments in Orca. ';for(const x of parts)delete x.slot;}}
+    if(T){try{tr=applyTemplate(parts);}catch(e){if(!EXPERT&&parts.some(x=>x.mixOf||x.recipe))throw e;warning='Template could not be applied: '+e.message+'. Exported model-only 3MF; select your printer and assign filaments in Orca. ';for(const x of parts)delete x.slot;}}
     const files=build3MF(parts,p,$('line1').value||'Landscape',tr?{...T,out:tr.cfg}:null);
     busy(true,'Writing and compressing 3MF…');await nextFrame();
     const zip=await pack3MF(files);
     download(zip,slug()+'_landscape.3mf','model/3mf');
     const tris = parts.reduce((s, x) => s + x.body.F.length / 3, 0);
     $('exportInfo').textContent = warning+(tr
-      ? `3MF: ${parts.length} parts, ${(tris / 1e6).toFixed(2)} M triangles, ${(zip.size / 1e6).toFixed(1)} MB. Built on ${T.name}: filaments and ${tr.mixUsed} mix colors are set, nothing to set up in Orca. ` + tr.notes.join(' ')
-      : `3MF: ${parts.length} parts, ${(tris / 1e6).toFixed(2)} M triangles, ${(zip.size / 1e6).toFixed(1)} MB. Load these filaments: ` + parts.map(x => `T${x.tool} ${x.name}`).join(' · '));
+      ? `3MF: ${parts.length} parts, ${(tris / 1e6).toFixed(2)} M triangles, ${(zip.size / 1e6).toFixed(1)} MB. Built on ${T.name}: physical filament order and ${tr.mixUsed} mix recipes included. ` + tr.notes.join(' ')
+      : `3MF: ${parts.length} parts, ${(tris / 1e6).toFixed(2)} M triangles, ${(zip.size / 1e6).toFixed(1)} MB. Model-only: virtual mixes require manual setup in Orca. Filament entries: ` + parts.map(x => `T${x.tool} ${x.name}`).join(' · '));
     setStatus(warning?'3MF downloaded without template — see export details.':'3MF downloaded.');
   } catch (err) { console.error(err); $('exportInfo').textContent='3MF export failed: '+err.message; setStatus('Export failed: ' + err.message, true); }
   finally { busy(false); }
@@ -5300,6 +5277,7 @@ $('dlStl').addEventListener('click', async () => {
 });
 
 fixRefs(); ensureBands(); renderColors(); renderFeatLists(); drawFeatures(); renderSimpleFils(); applyExpert();
+if(!EXPERT)applySuggestion(Math.max(0,COL.simple.pick));
 loadArea();
 </script>
 </body>
